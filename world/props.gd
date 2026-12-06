@@ -329,10 +329,56 @@ static func umbrella() -> Node3D:
 		var base := Vector3(cos(a) * 0.04, runner_y + 0.04, sin(a) * 0.04)
 		rod(canopy, base, joint, 0.007, metal)
 
-	# toalha na areia
-	box(root, Vector3(0.95, 0.03, 1.9), Vector3(0.9, 0.02, 0.3), material(Color(0.2, 0.36, 0.5)))
-	box(root, Vector3(0.95, 0.032, 0.25), Vector3(0.9, 0.02, 0.3), material(Color(0.97, 0.97, 0.95)))
 	return root
+
+
+## Canga estendida na areia (1,1 x 1,8 m, com franjas nas pontas). ground(x, z)
+## dá a altura da areia no espaço local da canga, para o pano acompanhar o chão.
+static func canga(ground: Callable) -> MeshInstance3D:
+	var w := 1.1
+	var l := 1.8
+	var fringe := 0.07
+	var nx := 12
+	var nz := 22
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var grid := []
+	for k in nz + 3:
+		# linha 0 e a última são a ponta das franjas
+		var v: float
+		if k == 0:
+			v = -fringe / l
+		elif k == nz + 2:
+			v = 1.0 + fringe / l
+		else:
+			v = float(k - 1) / nz
+		var row := []
+		for j in nx + 1:
+			var u := float(j) / nx
+			var x := (u - 0.5) * w
+			var z := (v - 0.5) * l
+			# pano fino: dobrinhas suaves e uma ponta meio levantada pelo vento
+			var y: float = ground.call(x, z) + 0.012
+			y += 0.008 * sin(x * 9.0 + z * 4.0) * sin(z * 6.5)
+			if v > 0.85 and u > 0.7:
+				y += 0.05 * pow((v - 0.85) / 0.2, 2.0) * (u - 0.7) / 0.3
+			row.append([Vector3(x, y, z), Vector2(u, v)])
+		grid.append(row)
+	for k in grid.size() - 1:
+		for j in nx:
+			var q := [grid[k][j], grid[k][j + 1], grid[k + 1][j + 1], grid[k + 1][j]]
+			for idx in [0, 2, 1, 0, 3, 2]:
+				st.set_uv(q[idx][1])
+				st.add_vertex(q[idx][0])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://world/canga.gdshader")
+	mat.set_shader_parameter("size", Vector2(w, l))
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 ## Ponto da vareta no ângulo a, à distância r do centro (curva do guarda-sol).

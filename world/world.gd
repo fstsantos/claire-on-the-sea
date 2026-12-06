@@ -325,6 +325,17 @@ func _build_umbrella(spawn: Vector3) -> void:
 	u.position = p
 	u.rotation.y = 0.4
 	add_child(u)
+	# a canga fica com o pé virado para o ponto de partida: quem chega vê o leão em pé
+	var c_pos := Vector3(0.9, 0.0, 0.3)
+	var to_spawn := spawn - u.transform * c_pos
+	var yaw := atan2(to_spawn.x, to_spawn.z) - u.rotation.y + 0.12
+	var c_xf := Transform3D(Basis(Vector3.UP, yaw), c_pos)
+	var to_world := u.transform * c_xf
+	var c := Props.canga(func(x: float, z: float) -> float:
+		var wp := to_world * Vector3(x, 0.0, z)
+		return terrain.height(wp.x, wp.z) - to_world.origin.y)
+	c.transform = c_xf
+	u.add_child(c)
 	_used.append(p)
 
 
