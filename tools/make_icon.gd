@@ -1,70 +1,31 @@
 extends SceneTree
-## Gera o ícone do jogo: retrato da Claire (o mesmo modelo do jogo) sobre um
-## fundo de céu ao pôr do sol e mar, num quadrado de cantos arredondados.
+## Gera o ícone do jogo: o retrato da Claire (player/claire/claire.png, a imagem
+## em que o modelo 3D foi baseado) recortado do fundo branco, sobre um céu de
+## pôr do sol e mar, num quadrado de cantos arredondados.
 ##
-## Para refazer (precisa de janela, não roda em --headless):
-##   godot --path . --script tools/make_icon.gd -- --no-capture
+## Para refazer:  godot --headless --path . --script tools/make_icon.gd
 ## Saída: icon.png (512) e build/icon_<n>.png, que viram icon.ico (PNGs
-## empacotados num .ico com 256/128/64/48/32/16 px).
+## empacotados num .ico com 256/128/64/48/32/16 px por tools/make_ico.py).
 
-const ClaireModel := preload("res://player/claire_model.gd")
-const SIZE := 1024  # renderiza grande e reduz, para suavizar as bordas
+const PORTRAIT := "res://player/claire/claire.png"
+const SIZE := 1024  # trabalha grande e reduz, para suavizar as bordas
 const OUT := 512
-
-var _vp: SubViewport
-var _frames := 0
-var _claire: Node3D
+## Recorte quadrado do retrato (em pixels da imagem de 1024): cabeça e ombros,
+## com um pouco de céu acima do cabelo e o "love" da camiseta embaixo.
+const CROP := Rect2(132, -40, 760, 760)
 
 
 func _initialize() -> void:
-	root.unfocusable = true
-	_vp = SubViewport.new()
-	_vp.size = Vector2i(SIZE, SIZE)
-	_vp.transparent_bg = true
-	_vp.msaa_3d = Viewport.MSAA_8X
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_vp.own_world_3d = true
-	root.add_child(_vp)
+	var src := Image.load_from_file(ProjectSettings.globalize_path(PORTRAIT))
+	src.convert(Image.FORMAT_RGBA8)
+	_cut_out(src)
+	var portrait := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var crop := Image.create(int(CROP.size.x), int(CROP.size.y), false, Image.FORMAT_RGBA8)
+	crop.blit_rect(src, Rect2i(CROP.position.max(Vector2.ZERO), CROP.size), Vector2i((-CROP.position).max(Vector2.ZERO)))
+	crop.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
+	portrait.blit_rect(crop, Rect2i(0, 0, SIZE, SIZE), Vector2i.ZERO)
 
-	var env := Environment.new()
-	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.8, 0.95)
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	var we := WorldEnvironment.new()
-	we.environment = env
-	_vp.add_child(we)
-
-	# luz quente do sol vindo da frente-direita, preenchimento azul do outro lado
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.9, 0.78)
-	sun.light_energy = 1.5
-	_vp.add_child(sun)
-	sun.look_at_from_position(Vector3(1.2, 2.2, -2.0), Vector3(0, 0.9, 0))
-	var rim := DirectionalLight3D.new()
-	rim.light_color = Color(0.6, 0.8, 1.0)
-	rim.light_energy = 0.9
-	_vp.add_child(rim)
-	rim.look_at_from_position(Vector3(-1.5, 1.6, 1.5), Vector3(0, 0.9, 0))
-
-	_claire = ClaireModel.new()
-	_vp.add_child(_claire)
-
-	var cam := Camera3D.new()
-	cam.fov = 30.0
-	_vp.add_child(cam)
-	# a frente da Claire é -Z; câmera em 3/4, um pouco abaixo dos olhos
-	cam.look_at_from_position(Vector3(0.8, 1.2, -2.6), Vector3(0.04, 0.98, 0.0))
-
-
-func _process(_delta: float) -> bool:
-	_frames += 1
-	if _frames < 40:
-		return false
-	var claire_img := _vp.get_texture().get_image()
-	claire_img.convert(Image.FORMAT_RGBA8)
-	var icon := _compose(claire_img)
+	var icon := _compose(portrait)
 	icon.resize(OUT, OUT, Image.INTERPOLATE_LANCZOS)
 	icon.save_png("res://icon.png")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
@@ -73,7 +34,53 @@ func _process(_delta: float) -> bool:
 		small.resize(s, s, Image.INTERPOLATE_LANCZOS)
 		small.save_png("res://build/icon_%d.png" % s)
 	print("icone salvo")
-	return true
+	quit()
+
+
+## Tira o fundo branco: inunda a partir das bordas por pixels quase brancos e,
+## na borda da figura, estima a transparência pela mistura com o branco.
+func _cut_out(img: Image) -> void:
+	var w := img.get_width()
+	var h := img.get_height()
+	var bg := PackedByteArray()
+	bg.resize(w * h)
+	var stack := PackedInt32Array()
+	for x in w:
+		stack.append_array([x, (h - 1) * w + x])
+	for y in h:
+		stack.append_array([y * w, y * w + w - 1])
+	while not stack.is_empty():
+		var i := stack[stack.size() - 1]
+		stack.resize(stack.size() - 1)
+		if bg[i]:
+			continue
+		var c := img.get_pixel(i % w, i / w)
+		if minf(c.r, minf(c.g, c.b)) < 0.86:
+			continue
+		bg[i] = 1
+		var x := i % w
+		if x > 0: stack.append(i - 1)
+		if x < w - 1: stack.append(i + 1)
+		if i >= w: stack.append(i - w)
+		if i < w * (h - 1): stack.append(i + w)
+	for y in h:
+		for x in w:
+			var i := y * w + x
+			if not bg[i]:
+				continue
+			var c := img.get_pixel(x, y)
+			# pixel claro encostado na figura: parte figura, parte branco
+			var a := clampf((1.0 - minf(c.r, minf(c.g, c.b))) / 0.14, 0.0, 1.0)
+			var near := false
+			for d in [-1, 1, -w, w]:
+				var j: int = i + d
+				if j >= 0 and j < w * h and not bg[j]:
+					near = true
+			if not near or a <= 0.0:
+				img.set_pixel(x, y, Color(1, 1, 1, 0))
+				continue
+			var fg := Color((c.r - (1.0 - a)) / a, (c.g - (1.0 - a)) / a, (c.b - (1.0 - a)) / a, a)
+			img.set_pixel(x, y, fg.clamp())
 
 
 func _compose(claire_img: Image) -> Image:
@@ -111,7 +118,7 @@ func _compose(claire_img: Image) -> Image:
 				maxf(absf(p.y - SIZE * 0.5) - (SIZE * 0.5 - radius), 0.0))
 			col.a = clampf(radius - q.length() + 0.5, 0.0, 1.0)
 			img.set_pixel(x, y, col)
-	# Claire por cima, cortada pela mesma máscara
+	# retrato por cima, cortado pela mesma máscara
 	for y in SIZE:
 		for x in SIZE:
 			var c := claire_img.get_pixel(x, y)

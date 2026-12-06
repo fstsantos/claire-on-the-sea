@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://csor5moo58hdi"
-path="res://.godot/imported/claire_1.png-a07f0445a6c351ad99ee163d25e3893a.ctex"
+uid="uid://bqa2kymijwpee"
+path="res://.godot/imported/claire_0.jpg-6de749c25186eb840c6856385639d5fb.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "50f5694ac752de9fb58cd4a01dc8d87a"
+"md5": "81e8ba128e5bbcbdc793aa8f792a2192"
 }
 
 [deps]
 
-source_file="res://claire_1.png"
-dest_files=["res://.godot/imported/claire_1.png-a07f0445a6c351ad99ee163d25e3893a.ctex"]
+source_file="res://player/claire/claire_0.jpg"
+dest_files=["res://.godot/imported/claire_0.jpg-6de749c25186eb840c6856385639d5fb.ctex"]
 
 [params]
 

@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqa2kymijwpee"
-path="res://.godot/imported/claire_0.jpg-d3f8fdd0eb4624ed94e60ebc859fc132.ctex"
+uid="uid://dvrlwwhu5s7xn"
+path="res://.godot/imported/claire.png-e705ebd0db85ea99f78f49968105d933.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "81e8ba128e5bbcbdc793aa8f792a2192"
 }
 
 [deps]
 
-source_file="res://claire_0.jpg"
-dest_files=["res://.godot/imported/claire_0.jpg-d3f8fdd0eb4624ed94e60ebc859fc132.ctex"]
+source_file="res://player/claire/claire.png"
+dest_files=["res://.godot/imported/claire.png-e705ebd0db85ea99f78f49968105d933.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

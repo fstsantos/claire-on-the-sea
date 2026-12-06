@@ -10,7 +10,7 @@ extends Node3D
 
 signal stepped
 
-const ModelScene := preload("res://claire.glb")
+const ModelScene := preload("res://player/claire/claire.glb")
 
 ## Metros por unidade da malha: ela vai de y=-1 (barra da saia) a y=1 (topo do cabelo).
 const S := 0.43

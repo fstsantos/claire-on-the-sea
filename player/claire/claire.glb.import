@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c4js7gq28sg8p"
-path="res://.godot/imported/claire.glb-cf41a67260b5f2a1d05cc9966c9bd5c9.scn"
+path="res://.godot/imported/claire.glb-41000567d033354d0363dda78718ea14.scn"
 
 [deps]
 
-source_file="res://claire.glb"
-dest_files=["res://.godot/imported/claire.glb-cf41a67260b5f2a1d05cc9966c9bd5c9.scn"]
+source_file="res://player/claire/claire.glb"
+dest_files=["res://.godot/imported/claire.glb-41000567d033354d0363dda78718ea14.scn"]
 
 [params]
 
