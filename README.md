@@ -98,7 +98,12 @@ Com os modelos de exportação do Godot 4.7 instalados:
 
 ```sh
 godot --headless --path . --export-release "Windows Desktop" build/ClaireOnTheSea.exe
+python3 tools/fix_exe_icon.py build/ClaireOnTheSea.exe
 ```
+
+O segundo comando corrige um defeito do Godot 4.7.2: ao trocar o ícone do .exe, ele
+grava o grupo de ícones sem o nome `GODOT_ICON`, e a janela do jogo fica com o ícone
+genérico do Windows na barra de tarefas.
 
 ## Como o projeto é organizado
 
