@@ -5,6 +5,8 @@ extends Node3D
 ## para a câmera não atravessar o terreno e as pedras.
 
 @export var mouse_sensitivity := 0.004
+## Inverte o olhar para cima/baixo do mouse (menu Opções).
+@export var invert_y := false
 ## Velocidade de giro pelo analógico direito, em rad/s.
 @export var stick_sensitivity := 3.6
 @export_range(-89.0, 0.0) var min_pitch_deg := -70.0
@@ -36,7 +38,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 	if event is InputEventMouseMotion and captured:
-		_rotate(event.relative * mouse_sensitivity)
+		var rel: Vector2 = event.relative
+		if invert_y:
+			rel.y = -rel.y
+		_rotate(rel * mouse_sensitivity)
 	elif event is InputEventMouseButton and event.pressed:
 		if not captured and _capture:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

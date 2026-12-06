@@ -36,7 +36,7 @@ func _ready() -> void:
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_hint.offset_top = -90
 	_hint.offset_bottom = -20
-	_hint.text = "WASD andar   ·   Mouse olhar   ·   Shift correr   ·   Espaço pular / subir   ·   Ctrl mergulhar   ·   Roda zoom   ·   Esc solta o mouse   ·   ' abre/fecha o console"
+	_hint.text = "WASD andar   ·   Mouse olhar   ·   Shift correr   ·   Espaço pular / subir   ·   Ctrl mergulhar   ·   Roda zoom   ·   Esc pausa   ·   ' abre/fecha o console"
 
 	_message = _label(34)
 	_message.set_anchors_preset(Control.PRESET_CENTER_TOP)

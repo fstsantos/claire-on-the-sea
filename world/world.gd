@@ -12,6 +12,7 @@ const MermaidHouse := preload("res://world/mermaid_house.gd")
 const AudioGen := preload("res://world/audio_gen.gd")
 const Hud := preload("res://ui/hud.gd")
 const Console := preload("res://ui/console.gd")
+const PauseMenu := preload("res://ui/pause_menu.gd")
 const PlayerScene := preload("res://player/player.tscn")
 const WaterShader := preload("res://world/water.gdshader")
 const SkyShader := preload("res://world/sky.gdshader")
@@ -120,6 +121,11 @@ func _ready() -> void:
 	console = Console.new()
 	console.world = self
 	add_child(console)
+
+	# menu de pausa (Esc); também aplica as opções salvas
+	var pause_menu := PauseMenu.new()
+	pause_menu.world = self
+	add_child(pause_menu)
 
 
 # --- consultas usadas pela Claire ---

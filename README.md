@@ -12,6 +12,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 
 ## O que tem no jogo
 
+- **Menu de pausa** no Esc (Continuar, Opções, Sobre, Sair). Nas Opções dá para mudar volume, sensibilidade do mouse, inverter o mouse e tela cheia, e elas ficam salvas.
 - **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos, além de uma ilhota pequena ali perto.
 - **Um píer de madeira** entrando no mar e um guarda-sol na praia onde a Claire começa.
 - **Uma cabana estilo "Lagoa Azul"** perto do meio da ilha. Ela fica sobre palafitas, tem paredes de taquara e telhado de folhas de palmeira. Tem também varanda com rede e, dentro, cama de bambu, mesa de toco e cocos.
@@ -31,7 +32,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 | **Espaço** | pular (na água: subir) |
 | **Ctrl** | mergulhar |
 | **Roda do mouse** | aproximar ou afastar a câmera |
-| **Esc** | soltar o mouse |
+| **Esc** | pausar (menu com Continuar, Opções, Sobre e Sair) |
 | **F11** | tela cheia |
 | **'** (abaixo do Esc) ou **F1** | abrir e fechar o console |
 
@@ -115,8 +116,10 @@ world/      a ilha, o mar, o céu, os bichos, as casas e os sons
   audio_gen.gd      todos os sons, gerados por código
   *.gdshader        água, céu, capim, folhas, tubarões, cauda da sereia
 player/     a Claire: movimento, câmera e o modelo 3D
-ui/         a tela (contador de conchas, mensagens) e o console
-tools/      ferramentas e tentativas antigas guardadas como referência
+ui/         a tela (contador de conchas, mensagens), o console,
+            o menu de pausa (pause_menu.gd) e as opções salvas (settings.gd)
+tools/      ferramentas (make_icon.gd gera o ícone) e tentativas antigas
+            guardadas como referência
 ```
 
 ## Créditos
