@@ -252,12 +252,144 @@ static func pier(length: float, deck_y: float) -> StaticBody3D:
 	return body
 
 
+const UMBRELLA_RIBS := 8
+const UMBRELLA_R := 1.5
+const UMBRELLA_DROP := 0.5
+
+
+## Guarda-sol de praia: 8 gomos de pano estampado, varetas, tirantes, corredor
+## na haste e articulação para inclinar a parte de cima.
 static func umbrella() -> Node3D:
 	var root := Node3D.new()
-	cylinder(root, 0.025, 0.025, 2.3, Vector3(0, 1.15, 0), material(Color(0.9, 0.9, 0.88)))
-	var canopy := cylinder(root, 0.02, 1.5, 0.5, Vector3(0, 2.2, 0), material(Color(0.62, 0.22, 0.18)))
-	(canopy.mesh as CylinderMesh).radial_segments = 10
-	canopy.rotation.z = 0.12
+	var metal := material(Color(0.86, 0.86, 0.84), 0.35)
+	metal.metallic = 0.7
+	var plastic := material(Color(0.95, 0.95, 0.93), 0.5)
+	var navy := material(Color(0.07, 0.17, 0.33), 0.6)
+
+	# haste de baixo (fincada na areia) e articulação
+	cylinder(root, 0.024, 0.03, 1.85, Vector3(0, 0.63, 0), metal)
+	cylinder(root, 0.04, 0.04, 0.1, Vector3(0, 1.0, 0), navy)  # trava de altura
+	var hinge := Node3D.new()
+	hinge.position = Vector3(0, 1.55, 0)
+	hinge.rotation.z = 0.16
+	root.add_child(hinge)
+	var knuckle := MeshInstance3D.new()
+	var ks := SphereMesh.new()
+	ks.radius = 0.04
+	ks.height = 0.08
+	ks.material = navy
+	knuckle.mesh = ks
+	hinge.add_child(knuckle)
+
+	# haste de cima e o topo
+	var top_y := 0.85
+	cylinder(hinge, 0.02, 0.02, top_y, Vector3(0, top_y * 0.5, 0), metal)
+	var canopy := Node3D.new()
+	canopy.position = Vector3(0, top_y, 0)
+	hinge.add_child(canopy)
+
+	var cloth := MeshInstance3D.new()
+	cloth.mesh = _umbrella_cloth()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://world/umbrella.gdshader")
+	cloth.material_override = mat
+	canopy.add_child(cloth)
+
+	# ponteira e coroa no topo
+	cylinder(canopy, 0.05, 0.06, 0.05, Vector3(0, 0.02, 0), navy)
+	var finial := MeshInstance3D.new()
+	var fs := SphereMesh.new()
+	fs.radius = 0.035
+	fs.height = 0.07
+	fs.material = plastic
+	finial.mesh = fs
+	finial.position = Vector3(0, 0.08, 0)
+	canopy.add_child(finial)
+
+	# varetas por baixo do pano, tirantes até o corredor e ponteiras
+	var runner_y := -0.62
+	cylinder(canopy, 0.04, 0.04, 0.12, Vector3(0, runner_y, 0), plastic)
+	cylinder(canopy, 0.045, 0.045, 0.06, Vector3(0, -0.04, 0), plastic)  # cubo das varetas
+	for i in UMBRELLA_RIBS:
+		var a := TAU * i / UMBRELLA_RIBS
+		var prev := _rib_point(a, 0.04) + Vector3(0, -0.04, 0)
+		for k in range(1, 9):
+			var cur := _rib_point(a, UMBRELLA_R * k / 8.0) + Vector3(0, -0.018, 0)
+			rod(canopy, prev, cur, 0.009, metal)
+			prev = cur
+		var tip := MeshInstance3D.new()
+		var ts := SphereMesh.new()
+		ts.radius = 0.018
+		ts.height = 0.036
+		ts.material = plastic
+		tip.mesh = ts
+		tip.position = prev
+		canopy.add_child(tip)
+		var joint := _rib_point(a, UMBRELLA_R * 0.55) + Vector3(0, -0.02, 0)
+		var base := Vector3(cos(a) * 0.04, runner_y + 0.04, sin(a) * 0.04)
+		rod(canopy, base, joint, 0.007, metal)
+
+	# toalha na areia
 	box(root, Vector3(0.95, 0.03, 1.9), Vector3(0.9, 0.02, 0.3), material(Color(0.2, 0.36, 0.5)))
 	box(root, Vector3(0.95, 0.032, 0.25), Vector3(0.9, 0.02, 0.3), material(Color(0.97, 0.97, 0.95)))
 	return root
+
+
+## Ponto da vareta no ângulo a, à distância r do centro (curva do guarda-sol).
+static func _rib_point(a: float, r: float) -> Vector3:
+	var y := -UMBRELLA_DROP * pow(r / UMBRELLA_R, 1.5)
+	return Vector3(cos(a) * r, y, sin(a) * r)
+
+
+## Cilindro de a até b.
+static func rod(parent: Node3D, a: Vector3, b: Vector3, radius: float, mat: Material) -> MeshInstance3D:
+	var dir := b - a
+	var mi := cylinder(parent, radius, radius, dir.length(), (a + b) * 0.5, mat)
+	(mi.mesh as CylinderMesh).radial_segments = 6
+	var up := dir.normalized()
+	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.RIGHT).normalized()
+	mi.basis = Basis(side, up, side.cross(up))
+	return mi
+
+
+## Pano: cada gomo é a corda reta entre duas varetas, cedendo um pouco no meio,
+## com um babado recortado em ondinhas na borda.
+static func _umbrella_cloth() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nt := 10
+	var nr := 14
+	var nh := 3
+	for i in UMBRELLA_RIBS:
+		var a0 := TAU * i / UMBRELLA_RIBS
+		var a1 := TAU * (i + 1) / UMBRELLA_RIBS
+		var grid := []
+		for k in nr + 1 + nh:
+			var row := []
+			for j in nt + 1:
+				var t := float(j) / nt
+				var pos: Vector3
+				var v: float
+				if k <= nr:
+					var r := UMBRELLA_R * k / nr
+					pos = _rib_point(a0, r).lerp(_rib_point(a1, r), t)
+					pos.y -= 0.07 * (r / UMBRELLA_R) * sin(PI * t)
+					v = float(k) / nr
+				else:
+					var h := float(k - nr) / nh
+					var edge := _rib_point(a0, UMBRELLA_R).lerp(_rib_point(a1, UMBRELLA_R), t)
+					edge.y -= 0.07 * sin(PI * t)
+					var flat := Vector3(edge.x, 0, edge.z).normalized()
+					var depth := 0.1 + 0.05 * sin(PI * fmod(t * 2.0, 1.0))
+					pos = edge + flat * 0.02 * h + Vector3(0, -depth * h, 0)
+					v = 1.0 + 0.15 * h
+				row.append([pos, Vector2(i + clampf(t, 0.001, 0.999), v)])
+			grid.append(row)
+		for k in grid.size() - 1:
+			for j in nt:
+				var q := [grid[k][j], grid[k][j + 1], grid[k + 1][j + 1], grid[k + 1][j]]
+				for idx in [0, 2, 1, 0, 3, 2]:
+					st.set_uv(q[idx][1])
+					st.add_vertex(q[idx][0])
+	st.generate_normals()
+	return st.commit()
