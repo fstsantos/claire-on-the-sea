@@ -3,8 +3,10 @@ extends StaticBody3D
 ## que virou faroleiro.
 ##  - Térreo, a taverna: mesa-barril com garrafas vazias, vela acesa numa garrafa,
 ##    canecas, cartas, dados, moedas e o mapa do tesouro; barril de rum deitado com
-##    torneira, caixote de garrafas, bandeira pirata, timão, âncora, rolo de corda,
-##    balas de canhão, cartaz de PROCURADO e uma mensagem numa garrafa.
+##    torneira, caixote de garrafas, âncora, rolo de corda, balas de canhão, a
+##    velha bandeira pirata pendurada numa verga, o timão do navio do capitão
+##    (o "Vingança Ruiva") com a tabuleta do nome, o cartaz de PROCURADO e uma
+##    mensagem numa garrafa.
 ##  - 1º andar, a cabine do capitão: rede com o chapéu de três pontas, escrivaninha
 ##    com diário de bordo, pena e tinteiro, luneta, navio na garrafa e vela; mapa
 ##    preso na parede por um punhal, baú, botas e o papagaio (a arara) no poleiro,
@@ -22,6 +24,7 @@ const Props := preload("res://world/props.gd")
 const BirdMesh := preload("res://world/bird_mesh.gd")
 const BirdSpecies := preload("res://world/bird_species.gd")
 const AudioGen := preload("res://world/audio_gen.gd")
+const FlagShader := preload("res://world/jolly_roger.gdshader")
 
 const WOOD := Color(0.5, 0.34, 0.2)
 const WOOD_DARK := Color(0.33, 0.21, 0.12)
@@ -66,6 +69,9 @@ var _mats := {}
 var _candle_light: OmniLight3D
 var _parrot := {}
 var _time := 0.0
+## Marcas de tempo: quando válido, muda a cor de cada vértice pela posição
+## (madeira encardida, latão esverdeado, ferro enferrujado).
+var _tint := Callable()
 
 
 func build(lh) -> void:
@@ -151,8 +157,7 @@ func _tavern(y: float) -> void:
 
 	# Parede livre entre a escada e a porta: âncora, bandeira, rolo de corda, timão.
 	_anchor(197.0, y)
-	var flag := _image(192, 128, _flag_px)
-	_wall_panel(flag, 222.0, 2.95, y + 1.55, 1.0, 0.667, 0.05, true)
+	_jolly_roger(221.0, y)
 	_rope_coil(_p(236.0, 2.45, y), 0.24, 4.0)
 	_wheel(248.0, y + 1.45)
 
@@ -227,26 +232,241 @@ func _anchor(deg: float, y: float) -> void:
 	_col_box(Vector3(0.8, 1.1, 0.25), Transform3D(_wall(deg), _p(deg, 2.72, y + 0.55)))
 
 
+## Bandeira pirata velha pendurada numa verga gasta, presa na parede por dois
+## ganchos de ferro e amarrada com corda nos ilhoses. O pano cai em dobras e
+## despenca um pouco entre as amarras; o desenho, os furos e os rasgos ficam no
+## shader (world/jolly_roger.gdshader).
+func _jolly_roger(deg: float, y: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 221
+	var w := 1.32
+	var h := 0.88
+	var xf := Transform3D(_wall(deg), _p(deg, 2.83, y + 2.08))
+	var ties := 4.0
+	var cloth := func(u: float, v: float) -> Vector3:
+		var scallop := sin(PI * fposmod(u * ties, 1.0))
+		var yy := -0.012 - v * h - 0.022 * scallop * scallop * (1.0 - v)
+		var z := (0.012 + 0.03 * v) * (0.7 * sin(TAU * 3.4 * u + 0.6) + 0.3 * sin(TAU * 7.1 * u + 2.0 + 2.0 * v))
+		z += 0.016 * (1.0 - v) * (1.0 - v) * cos(TAU * ties * u)
+		z += 0.05 * smoothstep(0.7, 1.0, u) * smoothstep(0.55, 1.0, v)
+		z -= 0.025 * v
+		return Vector3((u - 0.5) * w, yy, z)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var nx := 40
+	var ny := 20
+	var e := 0.002
+	for j in ny + 1:
+		for i in nx + 1:
+			var u := float(i) / nx
+			var v := float(j) / ny
+			var p: Vector3 = cloth.call(u, v)
+			var du: Vector3 = cloth.call(u + e, v) - cloth.call(u - e, v)
+			var dv: Vector3 = cloth.call(u, v + e) - cloth.call(u, v - e)
+			# fundo das dobras e a faixa logo embaixo da verga mais escuros
+			var ao := clampf(0.8 + (p.z + 0.025 * v) * 7.0, 0.5, 1.0) * (0.72 + 0.28 * smoothstep(0.0, 0.08, v))
+			st.set_uv(Vector2(u, v))
+			st.set_normal((xf.basis * dv.cross(du)).normalized())
+			st.set_color(Color(ao, ao, ao))
+			st.add_vertex(xf * p)
+	for j in ny:
+		for i in nx:
+			var a := j * (nx + 1) + i
+			for k in [a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1]:
+				st.add_index(k)
+	var mat := ShaderMaterial.new()
+	mat.shader = FlagShader
+	mat.set_shader_parameter("aspect", w / h)
+	var mi := MeshInstance3D.new()
+	mi.name = "Bandeira"
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	add_child(mi)
+
+	# Verga: um pau velho, torto de leve, com um nó entalhado numa ponta, uma
+	# argola de ferro e a outra ponta quebrada, lascada.
+	_tint = _worn_wood
+	var spar := xf * Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(-0.74, 0.0, 0.0))
+	var prof := [Vector2(0, 0), Vector2(0.026, 0), Vector2(0.036, 0.01), Vector2(0.037, 0.028), Vector2(0.03, 0.04)]
+	for k in 14:
+		var hh := 0.06 + k * 0.1
+		prof.append(Vector2(0.029 + 0.003 * sin(k * 1.7) + rng.randf_range(-0.001, 0.001), hh))
+	prof.append_array([Vector2(0.027, 1.45), Vector2(0.02, 1.468), Vector2(0.008, 1.476), Vector2(0, 1.474)])
+	_lathe("wood", prof, spar, WOOD_DARK.lerp(WOOD, 0.4), 10)
+	for k in 4:
+		var ang := TAU * k / 4.0 + 0.4
+		var tip := spar * Vector3(cos(ang) * 0.012, 1.468 + rng.randf_range(0.005, 0.02), sin(ang) * 0.012)
+		_sphere("wood", tip, 1.0, WOOD_LIGHT, 5, Vector3(0.003, 0.016, 0.003),
+				spar.basis * Basis(Vector3(sin(ang), 0.0, -cos(ang)), 0.25))
+	_tint = _rusty
+	_lathe("iron", [Vector2(0.031, 0.05), Vector2(0.034, 0.053), Vector2(0.034, 0.082), Vector2(0.031, 0.085)], spar, IRON, 12)
+	# ganchos de ferro saindo da parede, com a ponta virada para cima
+	for gx in [-0.5, 0.5]:
+		var wall_z := -(0.17 - (3.0 - sqrt(9.0 - gx * gx))) - 0.01
+		var hook := [Vector3(gx, -0.05, wall_z), Vector3(gx, -0.05, -0.025)]
+		for k in 9:
+			var a := deg_to_rad(lerpf(-100.0, 60.0, k / 8.0))
+			hook.append(Vector3(gx, sin(a) * 0.05, cos(a) * 0.05))
+		_sweep("iron", hook, 0.009, IRON, 6, false, xf)
+		_sphere("iron", xf * hook[hook.size() - 1], 0.012, IRON, 6)
+		_lathe("iron", [Vector2(0, 0), Vector2(0.03, 0), Vector2(0.026, 0.008), Vector2(0, 0.01)],
+				xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(gx, -0.05, wall_z + 0.005)), IRON, 10)
+	# amarras de corda passando pelos ilhoses, uma delas com a ponta solta pendurada
+	_tint = Callable()
+	for k in 5:
+		var tx := clampf(k * 0.25, 0.023, 0.977) * w - w * 0.5
+		for turn in [-0.006, 0.006]:
+			var loop := []
+			for s2 in 13:
+				var a := TAU * s2 / 12.0
+				loop.append(Vector3(tx + turn, -0.014 + sin(a) * 0.046, cos(a) * 0.038))
+			_sweep("rope", loop, 0.005, ROPE.darkened(0.1 + 0.15 * rng.randf()), 5, true, xf)
+	var tail := []
+	for k in 8:
+		var t := k / 7.0
+		tail.append(Vector3(-w * 0.5 + 0.03 - 0.03 * t + 0.01 * sin(t * 5.0), -0.05 - 0.3 * t, 0.04 + 0.015 * sin(t * 3.0)))
+	_sweep("rope", tail, 0.005, ROPE.darkened(0.2), 5, false, xf)
+	_sphere("rope", xf * (tail[tail.size() - 1] as Vector3), 1.0, ROPE.darkened(0.1), 5, Vector3(0.008, 0.02, 0.008))
+	_tint = Callable()
+	_col_box(Vector3(w, 0.95, 0.22), xf * Transform3D(Basis(), Vector3(0.0, -0.47, -0.06)))
+
+
+## Timão do navio do capitão, pendurado meio torto na parede: aro de cambotas
+## emendadas com cinta e pregos de latão, raios e punhos torneados, cubo com tampa
+## de latão e uma tabuleta com o nome do navio. Marcas de tempo: madeira encardida,
+## punhos claros de tanta mão, um punho quebrado e lascado, um prego faltando, uma
+## rachadura no aro, latão esverdeado, ferro enferrujado e a corda gasta no punho
+## do rei (o de cima, que marca o leme no meio).
 func _wheel(deg: float, yc: float) -> void:
-	# Timão pendurado na parede, de frente para a sala.
-	var xf := Transform3D(_wall(deg), _p(deg, 2.86, yc))
-	var rim := []
-	var inner := []
-	for k in 33:
-		var t := TAU * k / 32.0
-		rim.append(Vector3(cos(t) * 0.3, sin(t) * 0.3, 0))
-		inner.append(Vector3(cos(t) * 0.1, sin(t) * 0.1, 0))
-	_sweep("wood", rim, 0.024, WOOD_DARK, 7, true, xf)
-	_sweep("wood", inner, 0.016, WOOD_DARK, 6, true, xf)
-	_rod("wood", xf * Vector3(0, 0, -0.06), xf * Vector3(0, 0, 0.05), 0.045, WOOD)
-	_rod("iron", xf * Vector3(0, 0, -0.15), xf * Vector3(0, 0, -0.05), 0.02, IRON)
-	_sphere("gold", xf * Vector3(0, 0, 0.055), 0.025, BRASS, 8)
-	for i in 8:
-		var t := TAU * i / 8.0 + PI / 8.0
-		var d := Vector3(cos(t), sin(t), 0)
-		_rod("wood", xf * (d * 0.04), xf * (d * 0.33), 0.012, WOOD)
-		_rod("wood", xf * (d * 0.32), xf * (d * 0.42), 0.019, WOOD_LIGHT)
-		_sphere("wood", xf * (d * 0.43), 0.022, WOOD_LIGHT, 8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 248
+	var base := Transform3D(_wall(deg), _p(deg, 2.83, yc))
+	var xf := base * Transform3D(Basis(Vector3.BACK, 0.12), Vector3.ZERO)
+	var ax := xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
+	# placa de madeira na parede, parafusos e o eixo
+	_tint = _worn_wood
+	_box("wood", Vector3(0.2, 0.2, 0.045), base * Transform3D(Basis(), Vector3(0, 0, -0.148)), WOOD)
+	_tint = _rusty
+	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_sphere("iron", base * Vector3(c.x * 0.072, c.y * 0.072, -0.125), 0.012, IRON, 6, Vector3(1, 1, 0.45), base.basis)
+	_rod("iron", xf * Vector3(0, 0, -0.127), xf * Vector3(0, 0, -0.045), 0.02, IRON)
+	# cubo de madeira com cinta e tampa de latão
+	_tint = _worn_wood
+	_lathe("wood", [Vector2(0, -0.05), Vector2(0.06, -0.05), Vector2(0.077, -0.036), Vector2(0.08, -0.02),
+			Vector2(0.08, 0.02), Vector2(0.073, 0.033), Vector2(0.066, 0.038), Vector2(0, 0.038)], ax, WOOD_DARK, 20)
+	_tint = _old_brass
+	_lathe("old_brass", [Vector2(0.078, -0.013), Vector2(0.0835, -0.01), Vector2(0.0835, 0.01), Vector2(0.078, 0.013)], ax, BRASS, 20)
+	_lathe("old_brass", [Vector2(0, 0.036), Vector2(0.054, 0.036), Vector2(0.056, 0.042), Vector2(0.05, 0.05),
+			Vector2(0.036, 0.057), Vector2(0.016, 0.061), Vector2(0, 0.062)], ax, BRASS, 20)
+	for k in 8:
+		var t := TAU * (k + 0.5) / 8.0
+		_sphere("old_brass", xf * Vector3(cos(t) * 0.061, sin(t) * 0.061, 0.037), 0.0045, BRASS, 6)
+	_tint = _rusty
+	_sphere("iron", xf * Vector3(0, 0, 0.061), 0.009, IRON, 6)
+
+	# aro: oito cambotas, cada uma de um tom, com as emendas escuras entre elas
+	var spokes := 8
+	var rim := [Vector2(0.274, -0.016), Vector2(0.28, -0.024), Vector2(0.324, -0.024), Vector2(0.33, -0.016),
+			Vector2(0.332, 0.0), Vector2(0.33, 0.016), Vector2(0.324, 0.024), Vector2(0.28, 0.024),
+			Vector2(0.274, 0.016), Vector2(0.272, 0.0), Vector2(0.274, -0.016)]
+	_tint = _worn_wood
+	for k in spokes:
+		var a0 := PI * 0.5 + TAU * (k + 0.5) / spokes + 0.004
+		var a1 := PI * 0.5 + TAU * (k + 1.5) / spokes - 0.004
+		_ring_arc("wood", rim, a0, a1, 8, xf, WOOD * rng.randf_range(0.82, 1.08), WOOD_DARK * 0.4)
+	# cinta de latão na frente do aro e os pregos (um caiu, ficou o furo)
+	_tint = _old_brass
+	_ring_arc("old_brass", [Vector2(0.29, 0.0235), Vector2(0.31, 0.0235), Vector2(0.31, 0.0265),
+			Vector2(0.29, 0.0265), Vector2(0.29, 0.0235)], 0.0, TAU, 64, xf, BRASS, BRASS)
+	for k in spokes:
+		var t := PI * 0.5 + TAU * k / spokes
+		for off in [-0.045, 0.045]:
+			var pos := xf * Vector3(cos(t + off) * 0.3, sin(t + off) * 0.3, 0.0268)
+			if k == 3 and off > 0.0:
+				_tint = Callable()
+				_sphere("matte", pos, 0.003, BLACK, 6, Vector3(1, 1, 0.3), xf.basis)
+				_tint = _old_brass
+			else:
+				_sphere("old_brass", pos, 0.0055, BRASS, 6, Vector3(1, 1, 0.5), xf.basis)
+	# rachadura no aro, dos dois lados da cinta
+	_tint = Callable()
+	var ct := PI * 0.5 + TAU * 6.3 / spokes
+	for side in [[0.276, 0.289], [0.311, 0.329]]:
+		var crack := []
+		for k in 5:
+			var rr: float = lerpf(side[0], side[1], k / 4.0)
+			var tt := ct + (0.012 if k % 2 == 0 else -0.01)
+			crack.append(Vector3(cos(tt) * rr, sin(tt) * rr, 0.0242))
+		_sweep("matte", crack, 0.0014, BLACK, 4, false, xf)
+
+	# raios e punhos torneados
+	var spoke := [Vector2(0, 0.06), Vector2(0.014, 0.06), Vector2(0.014, 0.082), Vector2(0.019, 0.088),
+			Vector2(0.019, 0.1), Vector2(0.014, 0.108), Vector2(0.012, 0.17), Vector2(0.0135, 0.215),
+			Vector2(0.017, 0.24), Vector2(0.017, 0.252), Vector2(0.014, 0.258), Vector2(0.014, 0.3), Vector2(0, 0.3)]
+	var handle := [Vector2(0, 0.32), Vector2(0.015, 0.32), Vector2(0.015, 0.338), Vector2(0.02, 0.345),
+			Vector2(0.02, 0.356), Vector2(0.0135, 0.365), Vector2(0.012, 0.385), Vector2(0.016, 0.41),
+			Vector2(0.02, 0.43), Vector2(0.02, 0.445), Vector2(0.016, 0.46), Vector2(0.011, 0.47),
+			Vector2(0.0115, 0.478), Vector2(0.019, 0.49), Vector2(0.022, 0.503), Vector2(0.02, 0.516),
+			Vector2(0.012, 0.526), Vector2(0, 0.529)]
+	for k in spokes:
+		var t := PI * 0.5 + TAU * k / spokes
+		var sxf := xf * Transform3D(_along(Vector3(cos(t), sin(t), 0.0)), Vector3.ZERO)
+		_tint = _worn_wood
+		_lathe("wood", spoke, sxf, WOOD * rng.randf_range(0.85, 1.05), 10)
+		var grip := WOOD_LIGHT.lerp(WOOD, rng.randf_range(0.0, 0.35))
+		if k == 5:
+			# punho quebrado: sobrou o toco, com a madeira clara da quebra e lascas
+			var stub := handle.slice(0, 7)
+			stub.append(Vector2(0.0135, 0.397))
+			_lathe("wood", stub, sxf, grip, 10)
+			_tint = Callable()
+			_lathe("wood", [Vector2(0.0135, 0.397), Vector2(0.008, 0.401), Vector2(0, 0.4)], sxf, WOOD_LIGHT * 1.2, 10)
+			for sp in 3:
+				var ang := TAU * sp / 3.0 + 0.5
+				_sphere("wood", sxf * Vector3(cos(ang) * 0.007, 0.404, sin(ang) * 0.007), 1.0, WOOD_LIGHT * 1.1, 5,
+						Vector3(0.0025, 0.012, 0.0025), sxf.basis * Basis(Vector3(sin(ang), 0.0, -cos(ang)), 0.3))
+		else:
+			_lathe("wood", handle, sxf, grip, 10)
+		if k == 0:
+			# punho do rei: corda enrolada no pescoço do punho
+			_tint = Callable()
+			for turn in 4:
+				var ring := []
+				for s2 in 11:
+					var a := TAU * s2 / 10.0
+					ring.append(Vector3(cos(a) * 0.0155, 0.367 + turn * 0.0055, sin(a) * 0.0155))
+				_sweep("rope", ring, 0.0032, ROPE.darkened(0.15), 5, true, sxf)
+
+	# tabuleta com o nome do navio, embaixo do timão
+	var board := base * Transform3D(Basis(), Vector3(0, -0.7, -0.152))
+	_tint = _worn_wood
+	_box("wood", Vector3(0.46, 0.11, 0.03), board, WOOD_DARK)
+	_tint = _old_brass
+	_box("old_brass", Vector3(0.4, 0.07, 0.004), board * Transform3D(Basis(), Vector3(0, 0, 0.016)), BRASS)
+	_tint = _rusty
+	for bx in [-0.215, 0.215]:
+		_sphere("iron", board * Vector3(bx, 0, 0.016), 0.008, IRON, 6, Vector3(1, 1, 0.5), base.basis)
+	_tint = Callable()
+	_label("VINGANÇA RUIVA", board * Vector3(0, -0.002, 0.0185), base.basis, 18, Color(0.18, 0.11, 0.05))
+	_col_box(Vector3(1.08, 1.08, 0.24), base * Transform3D(Basis(), Vector3(0, 0, -0.05)))
+
+
+## Madeira encardida: cada vértice um pouco mais claro ou mais escuro.
+func _worn_wood(p: Vector3, col: Color) -> Color:
+	var n := _noise.get_noise_3d(p.x * 300.0, p.y * 300.0, p.z * 300.0)
+	return col * (0.86 + 0.28 * n)
+
+
+## Latão velho, com manchas verdes de azinhavre.
+func _old_brass(p: Vector3, col: Color) -> Color:
+	var n := _noise.get_noise_3d(p.x * 500.0 + 40.0, p.y * 500.0, p.z * 500.0)
+	return col.lerp(Color(0.36, 0.55, 0.45), smoothstep(-0.05, 0.3, n) * 0.85) * (0.85 + 0.2 * n)
+
+
+## Ferro com manchas de ferrugem.
+func _rusty(p: Vector3, col: Color) -> Color:
+	var n := _noise.get_noise_3d(p.x * 400.0, p.y * 400.0 + 9.0, p.z * 400.0)
+	return col.lerp(Color(0.45, 0.22, 0.1), smoothstep(-0.2, 0.25, n))
 
 
 func _poster(deg: float, yc: float) -> void:
@@ -1011,33 +1231,6 @@ func _map_texture(seed: int, island: Vector2, x_mark: Vector2) -> ImageTexture:
 	return _image(160, 120, px)
 
 
-func _flag_px(p: Vector2) -> Color:
-	var n := _noise.get_noise_2d(p.x * 3.0, p.y * 3.0)
-	var col := Color(0.06, 0.055, 0.05).lerp(Color(0.13, 0.12, 0.11), 0.5 + 0.5 * n)
-	var white := Color(0.9, 0.87, 0.8) * (0.93 + 0.07 * n)
-	var skull := minf(p.distance_to(Vector2(96, 50)) - 24.0, _rbox(p, Vector2(96, 71), Vector2(14, 10), 4.0))
-	var holes := minf(p.distance_to(Vector2(86.5, 52)) - 6.5, p.distance_to(Vector2(105.5, 52)) - 6.5)
-	holes = minf(holes, p.distance_to(Vector2(96, 64)) - 3.0)
-	for tx in [89.5, 94.0, 98.5, 103.0]:
-		holes = minf(holes, _seg(p, Vector2(tx, 74), Vector2(tx, 81)) - 0.8)
-	var bones := INF
-	for e in [[Vector2(62, 90), Vector2(130, 114)], [Vector2(62, 114), Vector2(130, 90)]]:
-		var a: Vector2 = e[0]
-		var b: Vector2 = e[1]
-		bones = minf(bones, _seg(p, a, b) - 4.5)
-		var dir := (b - a).normalized()
-		var perp := Vector2(-dir.y, dir.x)
-		for end in [a - dir * 2.0, b + dir * 2.0]:
-			bones = minf(bones, minf(p.distance_to(end + perp * 4.0) - 5.0, p.distance_to(end - perp * 4.0) - 5.0))
-	col = col.lerp(white, clampf(0.5 - minf(maxf(skull, -holes), bones), 0.0, 1.0))
-	col.a = 1.0
-	# a ponta solta esfarrapada e dois furos
-	var fray := 178.0 + 9.0 * _noise.get_noise_1d(p.y * 4.0)
-	if p.x > fray or p.distance_to(Vector2(28, 26)) < 3.5 or p.distance_to(Vector2(160, 104)) < 2.5:
-		col.a = 0.0
-	return col
-
-
 func _poster_px(p: Vector2) -> Color:
 	var col := _parchment(p, Vector2(96, 128))
 	var ink := Color(0.28, 0.16, 0.08)
@@ -1080,6 +1273,10 @@ func _make_materials() -> void:
 	gold.emission = Color(0.4, 0.26, 0.05)
 	gold.emission_energy_multiplier = 0.2
 	_mats.gold = gold
+	var old_brass := StandardMaterial3D.new()
+	old_brass.metallic = 0.6
+	old_brass.roughness = 0.5
+	_mats.old_brass = old_brass
 	var glass := StandardMaterial3D.new()
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.roughness = 0.06
@@ -1153,13 +1350,14 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: 
 		var tn := nb
 		nb = nc
 		nc = tn
-	st.set_color(col)
+	var tinted := _tint.is_valid()
+	st.set_color(_tint.call(a, col) if tinted else col)
 	st.set_normal(na)
 	st.add_vertex(a)
-	st.set_color(col)
+	st.set_color(_tint.call(b, col) if tinted else col)
 	st.set_normal(nb)
 	st.add_vertex(b)
-	st.set_color(col)
+	st.set_color(_tint.call(c, col) if tinted else col)
 	st.set_normal(nc)
 	st.add_vertex(c)
 
@@ -1201,6 +1399,40 @@ func _lathe(key: String, prof: Array, xf: Transform3D, col: Color, segs := 12) -
 			_quad(st, [xf * _rev(p0, a0), xf * _rev(p0, a1), xf * _rev(p1, a1), xf * _rev(p1, a0)],
 					[(nb * _rev(n0, a0)).normalized(), (nb * _rev(n0, a1)).normalized(),
 					(nb * _rev(n1, a1)).normalized(), (nb * _rev(n1, a0)).normalized()], col)
+
+
+## Arco de anel no plano XY de xf com a seção fechada prof [(raio, z)...], de a0 a
+## a1, com as pontas tampadas (cambotas e cinta do timão).
+func _ring_arc(key: String, prof: Array, a0: float, a1: float, segs: int, xf: Transform3D, col: Color, cap_col: Color) -> void:
+	var st := _s(key)
+	var nb := xf.basis.inverse().transposed()
+	var count := prof.size()
+	var en: Array[Vector2] = []
+	for i in count - 1:
+		var d: Vector2 = prof[i + 1] - prof[i]
+		en.append(Vector2(d.y, -d.x).normalized())
+	var at := func(p: Vector2, a: float) -> Vector3: return Vector3(cos(a) * p.x, sin(a) * p.x, p.y)
+	for i in count - 1:
+		var n0 := _soft(en, i, i - 1)
+		var n1 := _soft(en, i, i + 1)
+		for s in segs:
+			var t0 := lerpf(a0, a1, float(s) / segs)
+			var t1 := lerpf(a0, a1, float(s + 1) / segs)
+			_quad(st, [xf * at.call(prof[i], t0), xf * at.call(prof[i], t1), xf * at.call(prof[i + 1], t1), xf * at.call(prof[i + 1], t0)],
+					[(nb * at.call(n0, t0)).normalized(), (nb * at.call(n0, t1)).normalized(),
+					(nb * at.call(n1, t1)).normalized(), (nb * at.call(n1, t0)).normalized()], col)
+	if a1 - a0 >= TAU - 0.001:
+		return
+	var center := Vector2.ZERO
+	for i in count - 1:
+		center += prof[i]
+	center /= count - 1
+	for e in [[a0, -1.0], [a1, 1.0]]:
+		var t: float = e[0]
+		var sgn: float = e[1]
+		var n := (nb * (Vector3(-sin(t), cos(t), 0.0) * sgn)).normalized()
+		for i in count - 1:
+			_tri(st, xf * at.call(center, t), xf * at.call(prof[i], t), xf * at.call(prof[i + 1], t), n, n, n, cap_col)
 
 
 func _soft(en: Array[Vector2], i: int, j: int) -> Vector2:
