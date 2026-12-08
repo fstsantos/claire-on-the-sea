@@ -34,6 +34,10 @@ const NOON_ELEVATION := 70.0
 const START_DIRECTION := -84.5
 ## Inclinação da câmera no começo do jogo, em graus (positivo olha para cima).
 const OPENING_PITCH := 8.0
+# Música de pirata dentro do farol: barramento com eco de sala de pedra e volume
+# (fica um pouco abaixo do mar).
+const LIGHTHOUSE_BUS := &"Farol"
+const LIGHTHOUSE_MUSIC_DB := -13.0
 
 var terrain: StaticBody3D
 var water: MeshInstance3D
@@ -95,6 +99,10 @@ var _chime: AudioStreamPlayer
 var _splash_sound: AudioStreamPlayer
 var _song: AudioStreamPlayer
 var _opening_theme: AudioStream
+var _lighthouse_music: AudioStreamPlayer
+var _lighthouse_theme: AudioStream
+var _lighthouse_task := -1
+var _lighthouse_mix := 0.0
 var _splash: CPUParticles3D
 var _wake: CPUParticles3D
 
@@ -176,6 +184,9 @@ func _ready() -> void:
 
 	# abertura: tela clareando, a frase no meio e a música
 	WorkerThreadPool.wait_for_task_completion(theme_task)
+	# a música de dentro do farol é gerada depois, com o jogo já rodando; ela só
+	# entra no _process quando ficar pronta
+	_lighthouse_task = WorkerThreadPool.add_task(func() -> void: _lighthouse_theme = AudioGen.pirate_theme())
 	var opening := Opening.new()
 	opening.music = _opening_theme
 	opening.finished.connect(_on_opening_finished)
@@ -748,6 +759,56 @@ func _build_audio() -> void:
 	_song.stream = AudioGen.mermaid_song()
 	_song.volume_db = -2.0
 	add_child(_song)
+	_lighthouse_music = AudioStreamPlayer.new()
+	_lighthouse_music.bus = _lighthouse_bus()
+	add_child(_lighthouse_music)
+
+
+## Barramento da música do farol, com um eco curto de sala de pedra (criado uma
+## vez só; o /reiniciar recarrega a cena, mas o AudioServer continua o mesmo).
+static func _lighthouse_bus() -> StringName:
+	if AudioServer.get_bus_index(LIGHTHOUSE_BUS) == -1:
+		AudioServer.add_bus()
+		var idx := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, LIGHTHOUSE_BUS)
+		AudioServer.set_bus_send(idx, &"Master")
+		var reverb := AudioEffectReverb.new()
+		reverb.room_size = 0.5
+		reverb.damping = 0.55
+		reverb.spread = 0.8
+		reverb.hipass = 0.15
+		reverb.dry = 0.92
+		reverb.wet = 0.2
+		AudioServer.add_bus_effect(idx, reverb)
+	return LIGHTHOUSE_BUS
+
+
+## Música de pirata quando a Claire está dentro do farol: entra devagar quando ela
+## passa da porta e some devagar quando sai (e recomeça do início na próxima vez).
+func _update_lighthouse_music(delta: float) -> void:
+	if _lighthouse_task != -1:
+		if not WorkerThreadPool.is_task_completed(_lighthouse_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_lighthouse_task)
+		_lighthouse_task = -1
+		_lighthouse_music.stream = _lighthouse_theme
+	var inside: bool = player != null and lighthouse.inside(player.global_position)
+	_lighthouse_mix = move_toward(_lighthouse_mix, 1.0 if inside else 0.0, delta / (1.5 if inside else 2.5))
+	if _lighthouse_mix <= 0.0:
+		if _lighthouse_music.playing:
+			_lighthouse_music.stop()
+		return
+	if not _lighthouse_music.playing:
+		_lighthouse_music.play()
+	var g := _lighthouse_mix * _lighthouse_mix * (3.0 - 2.0 * _lighthouse_mix)
+	_lighthouse_music.volume_db = LIGHTHOUSE_MUSIC_DB + linear_to_db(maxf(g, 0.0001))
+
+
+func _exit_tree() -> void:
+	# não deixa a thread da música escrevendo num mundo que já foi embora
+	if _lighthouse_task != -1:
+		WorkerThreadPool.wait_for_task_completion(_lighthouse_task)
+		_lighthouse_task = -1
 
 
 func _drop_mesh(radius: float) -> SphereMesh:
@@ -962,6 +1023,7 @@ func _process(delta: float) -> void:
 		time_of_day = fposmod(time_of_day + delta * 24.0 / (day_minutes * 60.0), 24.0)
 		_apply_clock()
 	water.position.y = tide_base + TIDE_RANGE * sin(_time * 0.8)
+	_update_lighthouse_music(delta)
 
 	var cam := get_viewport().get_camera_3d()
 	var under := cam != null and cam.global_position.y < water.position.y - 0.03

@@ -139,6 +139,16 @@ func floor_point(k: int, deg: float, r: float) -> Vector3:
 
 
 ## Altura do topo (ponta do para-raios) acima do chão, para o /status.
+## O ponto está dentro do farol: na torre (da porta para dentro) ou na sala da
+## lanterna. A varanda fica de fora.
+func inside(point: Vector3) -> bool:
+	var local := to_local(point)
+	if local.y < -1.0 or local.y > TOP_Y + GLASS_TOP + 1.0:
+		return false
+	var r := Vector2(local.x, local.z).length()
+	return r < (R_IN if local.y < TOP_Y - 0.2 else LANTERN_R - 0.1)
+
+
 func height() -> float:
 	return TOP_Y + GLASS_TOP + 3.6 - _low
 

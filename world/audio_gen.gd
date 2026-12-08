@@ -1,6 +1,7 @@
 extends RefCounted
 ## Sons gerados por código (sem arquivos de áudio): mar, respingo, sininho,
-## canto da sereia, música da abertura e os cantos dos pássaros.
+## canto da sereia, música da abertura, música de dentro do farol e os cantos
+## dos pássaros.
 
 const RATE := 22050
 
@@ -274,6 +275,192 @@ static func opening_theme() -> AudioStreamWAV:
 			g *= float(n - i) / fade
 		out[i] *= g
 	return _wav(out, false)
+
+
+# --- música do farol ---
+
+## Toque percutido (steel drum, marimba): cada parcial [múltiplo, força, decaimento/s]
+## some no seu ritmo. O fim do buffer emenda no começo (a música toca em loop).
+static func _strike(out: PackedFloat32Array, start: float, midi: float, amp: float, partials: Array, length: float) -> void:
+	var n := out.size()
+	var i0 := int(start * RATE)
+	var count := int(length * RATE)
+	var f := _hz(midi)
+	for p in partials:
+		var fp: float = f * p[0]
+		if fp > RATE * 0.45:
+			continue
+		var w := TAU * fp / RATE
+		var a: float = p[1] * amp
+		var decay: float = exp(-p[2] / RATE)
+		var g := 1.0
+		for i in count:
+			out[(i0 + i) % n] += sin(w * i) * a * g * minf(i / 60.0, 1.0)
+			g *= decay
+			if g < 0.0015:
+				break
+
+
+## Flauta: quase senoide, com sopro, e um vibrato que entra depois do ataque.
+static func _flute(out: PackedFloat32Array, rng: RandomNumberGenerator, start: float, dur: float, midi: float, amp: float) -> void:
+	var n := out.size()
+	var i0 := int(start * RATE)
+	var count := int((dur + 0.12) * RATE)
+	var f := _hz(midi)
+	var ph := 0.0
+	var breath := 0.0
+	for i in count:
+		var sec := float(i) / RATE
+		var vib := 1.0 + 0.0045 * sin(TAU * 5.2 * sec) * smoothstep(0.12, 0.35, sec)
+		ph += TAU * f * vib / RATE
+		var env := minf(sec / 0.06, 1.0)
+		if sec > dur:
+			env *= maxf(0.0, 1.0 - (sec - dur) / 0.12)
+		breath += (rng.randf_range(-1.0, 1.0) - breath) * 0.3
+		out[(i0 + i) % n] += (sin(ph) + 0.18 * sin(2.0 * ph) + 0.06 * sin(3.0 * ph) + breath * 0.12) * env * amp
+
+
+## Baixo dedilhado: ataque seco, harmônicos que somem antes da fundamental.
+static func _bass(out: PackedFloat32Array, start: float, dur: float, midi: float, amp: float) -> void:
+	var n := out.size()
+	var i0 := int(start * RATE)
+	var count := int((dur + 0.08) * RATE)
+	var w := TAU * _hz(midi) / RATE
+	for i in count:
+		var sec := float(i) / RATE
+		var env := minf(sec / 0.008, 1.0) * exp(-sec * 2.2)
+		if sec > dur:
+			env *= maxf(0.0, 1.0 - (sec - dur) / 0.08)
+		var s := sin(w * i) + 0.35 * sin(2.0 * w * i) * exp(-sec * 6.0) + 0.12 * sin(3.0 * w * i) * exp(-sec * 10.0)
+		out[(i0 + i) % n] += s * env * amp
+
+
+## Acorde curto de órgão no contratempo (o "skank" do reggae).
+static func _stab(out: PackedFloat32Array, start: float, notes: Array, amp: float) -> void:
+	var n := out.size()
+	var i0 := int(start * RATE)
+	var count := int(0.17 * RATE)
+	for m in notes:
+		var w := TAU * _hz(m) / RATE
+		for i in count:
+			var sec := float(i) / RATE
+			var env := minf(sec / 0.004, 1.0) * exp(-sec * 20.0)
+			out[(i0 + i) % n] += (sin(w * i) + 0.5 * sin(2.0 * w * i) + 0.22 * sin(3.0 * w * i)) * env * amp
+
+
+## Percussão: shaker (chiado agudo), bumbo, aro e bongô.
+static func _hit(out: PackedFloat32Array, rng: RandomNumberGenerator, start: float, kind: String, amp: float, pitch := 0.0) -> void:
+	var n := out.size()
+	var i0 := int(start * RATE)
+	var length := {"shaker": 0.07, "kick": 0.35, "rim": 0.05, "bongo": 0.18}[kind] as float
+	var count := int(length * RATE)
+	var ph := 0.0
+	var prev := 0.0
+	for i in count:
+		var sec := float(i) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		var s := 0.0
+		match kind:
+			"shaker":
+				s = (noise - prev) * minf(sec / 0.01, 1.0) * exp(-sec * 45.0)
+			"kick":
+				ph += TAU * lerpf(45.0, 110.0, exp(-sec * 30.0)) / RATE
+				s = sin(ph) * exp(-sec * 9.0) * minf(sec / 0.002, 1.0)
+			"rim":
+				s = sin(TAU * 1700.0 * sec) * exp(-sec * 80.0) + noise * exp(-sec * 120.0) * 0.5
+			"bongo":
+				ph += TAU * pitch * (1.0 + 0.5 * exp(-sec * 60.0)) / RATE
+				s = (sin(ph) + noise * exp(-sec * 90.0) * 0.3) * minf(sec / 0.002, 1.0) * exp(-sec * 22.0)
+		prev = noise
+		out[(i0 + i) % n] += s * amp
+
+
+## Música de dentro do farol (~37 s, em loop sem emenda): composição original num
+## clima de pirata do Caribe, em lá menor, 104 batidas por minuto. Baixo de reggae,
+## órgão nos contratempos, shaker, bongôs e bumbo no tempo 3; o steel drum canta a
+## primeira parte, a flauta a segunda (com marimba por baixo) e o steel drum volta
+## na virada para o começo.
+static func pirate_theme() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1720
+	var beat := 60.0 / 104.0
+	var bar := beat * 4.0
+	var bars := 16
+	var out := _buffer(bar * bars)
+	var table := _soft_table()
+	var at := func(b: int, pos: float) -> float: return b * bar + pos * beat + rng.randf_range(-0.004, 0.004)
+	var am := [57, 60, 64]
+	var dm := [57, 62, 65]
+	var e7 := [56, 62, 64]
+	var g := [55, 59, 62]
+	var f := [57, 60, 65]
+	var c := [55, 60, 64]
+	var prog := [am, am, dm, e7, am, g, f, e7, f, g, c, am, dm, e7, am, e7]
+	var roots := [45, 45, 38, 40, 45, 43, 41, 40, 41, 43, 36, 45, 38, 40, 45, 40]
+	for b in bars:
+		var chord: Array = prog[b]
+		# fundo macio segurando o acorde
+		for m in chord:
+			_pad_note(out, table, b * bar, bar + 0.05, m, 0.016, 0.25, 0.3)
+		# baixo
+		var r: int = roots[b]
+		var nxt: int = roots[(b + 1) % bars]
+		var approach := nxt - 1 if nxt > r else (nxt + 1 if nxt < r else r - 2)
+		for nt in [[0.0, r, 0.9, 1.0], [1.5, r + 7, 0.4, 0.7], [2.0, r + 12, 0.45, 0.75], [2.5, r + 7, 0.4, 0.6], [3.5, approach, 0.4, 0.75]]:
+			_bass(out, at.call(b, nt[0]), nt[2] * beat, nt[1], 0.3 * nt[3])
+		# órgão nos contratempos
+		for k in 4:
+			_stab(out, at.call(b, k + 0.5), chord, 0.045 if k % 2 == 0 else 0.038)
+		# shaker em semicolcheias, bumbo e aro no tempo 3 (e no 1 na segunda parte)
+		for sx in 16:
+			_hit(out, rng, at.call(b, sx * 0.25), "shaker", [0.03, 0.012, 0.042, 0.014][sx % 4])
+		_hit(out, rng, at.call(b, 2.0), "kick", 0.5)
+		_hit(out, rng, at.call(b, 2.0), "rim", 0.1)
+		if b >= 8 and b < 15:
+			_hit(out, rng, at.call(b, 0.0), "kick", 0.28)
+		var bongos := [[1.5, 270.0, 0.1], [3.5, 270.0, 0.1], [3.75, 380.0, 0.08]]
+		if b % 2 == 1:
+			bongos = [[0.75, 380.0, 0.11], [1.25, 270.0, 0.07], [1.5, 270.0, 0.1], [3.25, 380.0, 0.08], [3.5, 270.0, 0.11], [3.75, 380.0, 0.08]]
+		for bg in bongos:
+			_hit(out, rng, at.call(b, bg[0]), "bongo", bg[2], bg[1])
+		# marimba em colcheias por baixo da flauta
+		if b >= 8 and b < 15:
+			for k in 8:
+				var m: int = chord[[0, 1, 2, 1, 0, 1, 2, 1][k]] + 12
+				_strike(out, at.call(b, k * 0.5), m, 0.05 if k % 2 == 0 else 0.035, [[1.0, 1.0, 5.0], [4.0, 0.3, 16.0], [10.0, 0.06, 40.0]], 0.5)
+	# Steel drum: [compasso, tempo, nota, duração em tempos].
+	var steel := [
+		[0, 0.0, 69, 0.5], [0, 0.5, 72, 0.5], [0, 1.0, 76, 0.75], [0, 1.75, 74, 0.25], [0, 2.0, 72, 0.5], [0, 2.5, 69, 0.5], [0, 3.0, 76, 1.0],
+		[1, 0.0, 74, 0.5], [1, 0.5, 72, 0.5], [1, 1.0, 71, 0.5], [1, 1.5, 72, 1.0], [1, 3.0, 69, 0.5], [1, 3.5, 71, 0.5],
+		[2, 0.0, 72, 0.5], [2, 0.5, 74, 0.75], [2, 1.25, 77, 0.25], [2, 1.5, 81, 1.0], [2, 2.5, 79, 0.5], [2, 3.0, 77, 0.5], [2, 3.5, 76, 0.5],
+		[3, 0.0, 74, 0.5], [3, 0.5, 76, 0.5], [3, 1.0, 68, 0.75], [3, 1.75, 71, 0.25], [3, 2.0, 74, 1.5],
+		[4, 0.0, 76, 0.5], [4, 0.5, 81, 0.5], [4, 1.0, 79, 0.25], [4, 1.25, 81, 0.25], [4, 1.5, 76, 0.5], [4, 2.0, 72, 0.5], [4, 2.5, 76, 1.0], [4, 3.5, 74, 0.5],
+		[5, 0.0, 71, 0.5], [5, 0.5, 74, 0.5], [5, 1.0, 79, 0.75], [5, 1.75, 77, 0.25], [5, 2.0, 74, 0.5], [5, 2.5, 71, 0.5], [5, 3.0, 67, 1.0],
+		[6, 0.0, 69, 0.5], [6, 0.5, 72, 0.5], [6, 1.0, 77, 0.5], [6, 1.5, 76, 0.25], [6, 1.75, 77, 0.25], [6, 2.0, 81, 1.0], [6, 3.0, 79, 0.5], [6, 3.5, 77, 0.5],
+		[7, 0.0, 76, 0.75], [7, 0.75, 74, 0.25], [7, 1.0, 71, 0.5], [7, 1.5, 68, 0.5], [7, 2.0, 64, 1.5],
+		[15, 0.0, 76, 0.5], [15, 0.5, 74, 0.5], [15, 1.0, 71, 0.5], [15, 1.5, 68, 0.5], [15, 2.0, 64, 0.5], [15, 2.5, 68, 0.5], [15, 3.0, 71, 0.5], [15, 3.5, 74, 0.5],
+	]
+	var pan := [[1.0, 1.0, 3.2], [2.0, 0.55, 4.5], [3.0, 0.22, 6.5], [4.02, 0.1, 9.0]]
+	for nt in steel:
+		_strike(out, at.call(nt[0], nt[1]), nt[2], 0.16, pan, 1.2)
+	# Flauta: [compasso, tempo, nota, duração em tempos].
+	var flute := [
+		[8, 0.0, 81, 1.5], [8, 1.5, 79, 0.5], [8, 2.0, 77, 1.0], [8, 3.0, 76, 0.5], [8, 3.5, 77, 0.5],
+		[9, 0.0, 79, 1.5], [9, 1.5, 77, 0.5], [9, 2.0, 74, 1.0], [9, 3.0, 71, 1.0],
+		[10, 0.0, 72, 0.5], [10, 0.5, 76, 0.5], [10, 1.0, 79, 1.0], [10, 2.0, 84, 1.5], [10, 3.5, 83, 0.5],
+		[11, 0.0, 81, 2.0], [11, 2.0, 76, 1.0], [11, 3.0, 72, 1.0],
+		[12, 0.0, 74, 0.5], [12, 0.5, 77, 0.5], [12, 1.0, 81, 1.0], [12, 2.0, 79, 0.5], [12, 2.5, 77, 0.5], [12, 3.0, 74, 1.0],
+		[13, 0.0, 76, 0.5], [13, 0.5, 80, 0.5], [13, 1.0, 83, 1.0], [13, 2.0, 86, 0.5], [13, 2.5, 83, 0.5], [13, 3.0, 80, 1.0],
+		[14, 0.0, 81, 1.5], [14, 1.5, 76, 0.5], [14, 2.0, 72, 0.5], [14, 2.5, 71, 0.5], [14, 3.0, 69, 1.0],
+	]
+	for nt in flute:
+		_flute(out, rng, at.call(nt[0], nt[1]), nt[3] * beat * 0.95, nt[2], 0.1)
+	var peak := 0.0
+	for v in out:
+		peak = maxf(peak, absf(v))
+	for i in out.size():
+		out[i] *= 0.85 / maxf(peak, 0.001)
+	return _wav(out, true)
 
 
 # --- cantos dos pássaros ---
