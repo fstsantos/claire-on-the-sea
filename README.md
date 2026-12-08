@@ -12,6 +12,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 
 ## O que tem no jogo
 
+- **Abertura**: a tela clareia do preto às 6h da manhã, com a Claire na praia olhando o farol e o sol nascendo no mar. No meio da tela aparece a frase "Uma nova aventura começa aqui..." e toca uma musiquinha misteriosa (acordes em ré menor e uma caixinha de música, tudo gerado por código). Dá para jogar desde o primeiro segundo.
 - **Menu de pausa** no Esc (Continuar, Opções, Sobre, Sair). Nas Opções dá para mudar volume, sensibilidade do mouse, inverter o mouse e tela cheia, e elas ficam salvas.
 - **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos (alguns com flores de hibisco), além de uma ilhota pequena ali perto.
 - **Um píer de madeira** entrando no mar e um guarda-sol na praia onde a Claire começa.
@@ -20,7 +21,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 - **20 conchas para coletar**, marcadas por fachos de luz. Cada uma toca um sininho.
 - **O mar** com ondas, maré, espuma e mergulho. Embaixo d'água há corais, algas e cardumes de peixes coloridos.
 - **Tubarões mansos** de 7 espécies, que só estão passeando.
-- **Dia e noite de verdade**: um dia inteiro dura 1 hora. O jogo começa numa hora sorteada (pode ser de manhã, à tarde ou de noite), o sol se põe às 18h com o céu alaranjado, e de noite aparecem as estrelas, a lua e os fachos do farol girando. A hora fica no canto de cima da tela.
+- **Dia e noite de verdade**: um dia inteiro dura 1 hora. O jogo começa sempre às 6h, com o sol nascendo, e o sol se põe às 18h com o céu alaranjado, e de noite aparecem as estrelas, a lua e os fachos do farol girando. A hora fica no canto de cima da tela.
 - **Pássaros de 8 espécies**, cada uma com o seu jeito:
   - **Gaivotão**: voa em círculos sobre a praia e pousa nos postes do píer, no corrimão do farol, na areia ou boiando no mar.
   - **Tesourão** (fragata): plana lá no alto, quase sem bater as asas, com a cauda em forma de tesoura. O macho tem o papo vermelho e a fêmea, o peito branco.

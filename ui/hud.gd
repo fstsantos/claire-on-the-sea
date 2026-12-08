@@ -9,7 +9,8 @@ var _big: Label
 var _big_time := 0.0
 var _big_age := 0.0
 var _overlay: ColorRect
-var _hint_time := 16.0
+## A dica de controles só aparece depois da abertura (show_hint).
+var _hint_time := 0.0
 var _message_time := 0.0
 
 
@@ -91,6 +92,11 @@ func _label(size: int) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(l)
 	return l
+
+
+## Mostra a dica de controles no pé da tela por alguns segundos.
+func show_hint(seconds := 16.0) -> void:
+	_hint_time = seconds
 
 
 func set_shells(found: int, total: int) -> void:

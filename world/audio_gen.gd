@@ -1,6 +1,6 @@
 extends RefCounted
 ## Sons gerados por código (sem arquivos de áudio): mar, respingo, sininho,
-## canto da sereia e os cantos dos pássaros.
+## canto da sereia, música da abertura e os cantos dos pássaros.
 
 const RATE := 22050
 
@@ -141,6 +141,135 @@ static func mermaid_song() -> AudioStreamWAV:
 	var fade := int(0.3 * RATE)
 	for i in n:
 		var g := 0.9 / maxf(peak, 0.001)
+		if i > n - fade:
+			g *= float(n - i) / fade
+		out[i] *= g
+	return _wav(out, false)
+
+
+# --- música da abertura ---
+
+## Frequência de uma nota MIDI (69 = lá 440 Hz).
+static func _hz(midi: float) -> float:
+	return 440.0 * pow(2.0, (midi - 69.0) / 12.0)
+
+
+## Um ciclo de onda macia (harmônicos caindo rápido), lido em tabela pelos acordes.
+static func _soft_table() -> PackedFloat32Array:
+	var size := 2048
+	var table := PackedFloat32Array()
+	table.resize(size)
+	for i in size:
+		var p := TAU * i / size
+		table[i] = sin(p) + 0.3 * sin(2.0 * p) + 0.14 * sin(3.0 * p) + 0.06 * sin(4.0 * p) + 0.025 * sin(5.0 * p)
+	return table
+
+
+## Nota sustentada de fundo: dois osciladores quase iguais (o batimento entre eles
+## deixa o som vivo), entrada e saída lentas e uma respiração suave no volume.
+static func _pad_note(out: PackedFloat32Array, table: PackedFloat32Array, start: float, dur: float, midi: float,
+		amp: float, attack: float, release: float) -> void:
+	var i0 := int(start * RATE)
+	var n := mini(int(dur * RATE), out.size() - i0)
+	var size := float(table.size())
+	var mask := table.size() - 1
+	var f := _hz(midi)
+	for voice in [-1.0, 1.0]:
+		var inc: float = f * (1.0 + voice * 0.0032) * size / RATE
+		var ph: float = size * (0.5 + voice * 0.21)
+		var breath_rate: float = 0.21 + voice * 0.04
+		for i in n:
+			var sec := float(i) / RATE
+			# entrada e saída em quarto de seno: um acorde cruza com o próximo sem buraco no volume
+			var env := 0.86 + 0.14 * sin(TAU * breath_rate * sec + midi)
+			if sec < attack:
+				env *= sin(sec / attack * PI * 0.5)
+			if dur - sec < release:
+				env *= sin(maxf(dur - sec, 0.0) / release * PI * 0.5)
+			out[i0 + i] += table[int(ph) & mask] * env * amp
+			ph += inc
+			if ph >= size:
+				ph -= size
+
+
+## Sino de caixinha de música: um toque com parciais que somem em ritmos
+## diferentes (o 4,2 dá o brilho metálico do começo).
+static func _bell(out: PackedFloat32Array, start: float, midi: float, amp: float, ring := 2.6) -> void:
+	var i0 := int(start * RATE)
+	var n := mini(int(ring * RATE), out.size() - i0)
+	var f := _hz(midi)
+	var partials := [[1.0, 1.0, 1.5], [2.0, 0.32, 3.2], [3.0, 0.1, 5.5], [4.2, 0.09, 10.0]]
+	for p in partials:
+		var w: float = TAU * f * p[0] / RATE
+		if f * p[0] > RATE * 0.45:
+			continue
+		var a: float = p[1] * amp
+		var decay: float = exp(-p[2] / RATE)
+		var g := 1.0
+		for i in n:
+			out[i0 + i] += sin(w * i) * a * g * minf(i / 90.0, 1.0)
+			g *= decay
+
+
+## Música da abertura (~23 s), misteriosa: ré menor com um pedal grave, acordes
+## que respiram (ré menor com nona, si bemol com sétima, sol menor, lá suspenso
+## caindo em lá maior) e uma caixinha de música subindo por cima. No fim, um
+## sopro de ar cresce e cai num "bum" grave, e o acorde de ré menor fica soando.
+## O eco é feito pelo barramento "Abertura" (veja ui/opening.gd).
+static func opening_theme() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 61
+	var seconds := 23.0
+	var out := _buffer(seconds)
+	var table := _soft_table()
+	# Acordes: [início, duração, notas MIDI].
+	var chords := [
+		[0.0, 5.8, [50.0, 57.0, 64.0, 65.0]],
+		[4.4, 5.4, [46.0, 53.0, 62.0, 69.0]],
+		[8.4, 5.4, [43.0, 50.0, 58.0, 69.0]],
+		[12.4, 3.0, [45.0, 52.0, 62.0, 69.0]],
+		[14.0, 3.4, [45.0, 52.0, 61.0, 69.0]],
+		[16.0, 7.0, [38.0, 50.0, 57.0, 65.0, 76.0]],
+	]
+	for k in chords.size():
+		var c: Array = chords[k]
+		for m in c[2]:
+			_pad_note(out, table, c[0], c[1], m, 0.07, 2.6 if k == 0 else 1.4, 5.5 if k == chords.size() - 1 else 1.4)
+	# Pedal de ré grave por baixo dos quatro primeiros acordes.
+	_pad_note(out, table, 0.0, 16.8, 38.0, 0.09, 3.5, 1.4)
+	# Caixinha de música: [tempo, nota, força].
+	var melody := [
+		[1.0, 69, 0.5], [1.4, 74, 0.55], [1.8, 76, 0.6], [2.2, 77, 0.7], [3.0, 81, 0.6], [3.6, 76, 0.45],
+		[4.8, 70, 0.5], [5.2, 74, 0.55], [5.6, 77, 0.6], [6.0, 81, 0.7], [6.8, 79, 0.55], [7.4, 77, 0.45],
+		[8.8, 67, 0.5], [9.2, 70, 0.55], [9.6, 74, 0.6], [10.0, 81, 0.7], [10.8, 79, 0.55], [11.4, 74, 0.45],
+		[12.8, 76, 0.55], [13.2, 81, 0.65], [13.6, 79, 0.5], [14.2, 76, 0.55], [14.7, 73, 0.65], [15.3, 76, 0.5],
+		[16.0, 74, 0.7], [16.13, 77, 0.6], [16.26, 81, 0.6], [16.39, 88, 0.5],
+		[18.4, 93, 0.3], [19.6, 88, 0.22],
+	]
+	for m in melody:
+		_bell(out, m[0], m[1], m[2] * 0.22, 3.4 if m[0] >= 16.0 else 2.6)
+	# Sopro subindo até o acorde final (ruído filtrado que vai abrindo).
+	var s0 := int(13.9 * RATE)
+	var s1 := int(16.0 * RATE)
+	var low := 0.0
+	for i in range(s0, s1):
+		var t := float(i - s0) / (s1 - s0)
+		low += (rng.randf_range(-1.0, 1.0) - low) * lerpf(0.02, 0.35, t * t)
+		out[i] += low * pow(t, 3.0) * 0.35
+	# "Bum" grave no acorde final: senoide caindo de 70 para 40 Hz.
+	var phase := 0.0
+	for i in range(s1, mini(s1 + int(3.0 * RATE), out.size())):
+		var t := float(i - s1) / RATE
+		phase += TAU * lerpf(40.0, 70.0, exp(-t * 3.0)) / RATE
+		out[i] += sin(phase) * exp(-t * 1.4) * minf(t * 200.0, 1.0) * 0.45
+	# Normaliza e apaga devagar no fim.
+	var peak := 0.0
+	for v in out:
+		peak = maxf(peak, absf(v))
+	var fade := int(2.5 * RATE)
+	var n := out.size()
+	for i in n:
+		var g := 0.85 / maxf(peak, 0.001)
 		if i > n - fade:
 			g *= float(n - i) / fade
 		out[i] *= g

@@ -15,6 +15,7 @@ const AudioGen := preload("res://world/audio_gen.gd")
 const Hud := preload("res://ui/hud.gd")
 const Console := preload("res://ui/console.gd")
 const PauseMenu := preload("res://ui/pause_menu.gd")
+const Opening := preload("res://ui/opening.gd")
 const PlayerScene := preload("res://player/player.tscn")
 const WaterShader := preload("res://world/water.gdshader")
 const SkyShader := preload("res://world/sky.gdshader")
@@ -24,12 +25,14 @@ const GrassShader := preload("res://world/grass.gdshader")
 const SEA_LIMIT := 305.0
 const TIDE_BASE := 0.07
 const TIDE_RANGE := 0.07
-## Hora de referência para a direção do sol (o jogo começa numa hora sorteada).
-const START_HOUR := 7.5
+## Hora em que o jogo começa: o sol nascendo atrás do mar, ao lado do farol.
+const START_HOUR := 6.0
 ## Altura máxima do sol (ao meio-dia), em graus.
 const NOON_ELEVATION := 70.0
-## Direção do sol às 7h30; ela gira 15° por hora.
-const START_DIRECTION := -62.0
+## Direção do sol às 6h; ela gira 15° por hora.
+const START_DIRECTION := -84.5
+## Inclinação da câmera no começo do jogo, em graus (positivo olha para cima).
+const OPENING_PITCH := 8.0
 
 var terrain: StaticBody3D
 var water: MeshInstance3D
@@ -48,7 +51,7 @@ var sky_mat: ShaderMaterial
 var daylight := 1.0
 ## Força do pôr do sol (0 com o sol alto ou bem abaixo do horizonte).
 var dusk := 0.0
-## Relógio do jogo, em horas (0–24). Cada partida começa numa hora sorteada.
+## Relógio do jogo, em horas (0–24). Toda partida começa às 6h, com o sol nascendo.
 var time_of_day := START_HOUR
 ## Duração de um dia inteiro (24 h do jogo) em minutos de verdade.
 var day_minutes := 60.0
@@ -87,14 +90,15 @@ var _ocean: AudioStreamPlayer
 var _chime: AudioStreamPlayer
 var _splash_sound: AudioStreamPlayer
 var _song: AudioStreamPlayer
+var _opening_theme: AudioStream
 var _splash: CPUParticles3D
 var _wake: CPUParticles3D
 
 
 func _ready() -> void:
 	_rng.seed = 20261114
-	# fora do _rng (que monta a ilha igual toda vez): a hora muda a cada partida
-	time_of_day = randf() * 24.0
+	# a música da abertura é gerada numa thread enquanto a ilha é montada
+	var theme_task := WorkerThreadPool.add_task(func() -> void: _opening_theme = AudioGen.opening_theme())
 	_build_sky()
 	terrain = Terrain.new()
 	terrain.name = "Terrain"
@@ -135,7 +139,6 @@ func _ready() -> void:
 
 	_build_shells(pier_start)
 	hud.set_shells(0, shells_total)
-	hud.show_message("Explore a ilha e encontre as %d conchas" % shells_total, 6.0)
 
 	player = PlayerScene.instantiate()
 	player.world = self
@@ -144,8 +147,7 @@ func _ready() -> void:
 	add_child(player)
 	# camada 2: guarda-corpos e vidros do farol (a Claire bate neles, a câmera atravessa)
 	player.collision_mask |= 2
-	player.get_node("CameraRig").rotation.y = PI
-	player.get_node("Model").rotation.y = PI
+	_face_lighthouse()
 	player.splashed.connect(_on_splash)
 
 	mermaid.player = player
@@ -159,6 +161,28 @@ func _ready() -> void:
 	var pause_menu := PauseMenu.new()
 	pause_menu.world = self
 	add_child(pause_menu)
+
+	# abertura: tela clareando, a frase no meio e a música
+	WorkerThreadPool.wait_for_task_completion(theme_task)
+	var opening := Opening.new()
+	opening.music = _opening_theme
+	opening.finished.connect(_on_opening_finished)
+	add_child(opening)
+
+
+## Começo do jogo: a Claire de frente para o farol e a câmera atrás dela, aberta
+## um pouco para o lado do sol nascendo, para os dois aparecerem na tela.
+func _face_lighthouse() -> void:
+	var to_lighthouse := lighthouse.position - player.position
+	var face := atan2(-to_lighthouse.x, -to_lighthouse.z)
+	var to_sun := sun.basis.z
+	var sun_yaw := atan2(-to_sun.x, -to_sun.z)
+	player.get_node("Model").rotation.y = face
+	var rig := player.get_node("CameraRig")
+	rig.rotation.y = lerp_angle(face, sun_yaw, 0.45)
+	# câmera olhando um pouco para cima (o normal é 17° para baixo): o farol cabe inteiro
+	# e o horizonte desce, deixando o meio da tela livre para a frase da abertura
+	rig.get_node("SpringArm3D").rotation.x = deg_to_rad(OPENING_PITCH)
 
 
 # --- consultas usadas pela Claire ---
@@ -889,6 +913,11 @@ func _on_shell_collected(_shell: Area3D) -> void:
 		hud.show_message("Você encontrou todas as conchas! A ilha é toda sua.", 10.0)
 	elif shells_found == 1:
 		hud.show_message("Primeira concha! Siga os fachos de luz para achar as outras.", 5.0)
+
+
+func _on_opening_finished() -> void:
+	hud.show_message("Explore a ilha e encontre as %d conchas" % shells_total, 6.0)
+	hud.show_hint()
 
 
 func _on_mermaid_found() -> void:
