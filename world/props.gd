@@ -123,6 +123,8 @@ static func palm_mesh(rng: RandomNumberGenerator) -> ArrayMesh:
 			prev = row
 	leaves.generate_normals()
 	leaves.commit(mesh)
+	# topo do tronco, onde as folhas nascem (as araras pousam ali)
+	mesh.set_meta("crown", p)
 
 	mesh.surface_set_material(0, trunk_material())
 	mesh.surface_set_material(1, leaf_material())
@@ -156,6 +158,69 @@ static func rock_mesh(rng: RandomNumberGenerator, color: Color, flatten := 0.7, 
 		mesh.surface_set_material(0, rough_material(color, Vector3(0.6, 0.6, 0.6), 1.4))
 	else:
 		mesh.surface_set_material(0, material(color, 0.85))
+	return mesh
+
+
+## Flor de hibisco aberta, virada para +Y: 5 pétalas em concha e o pistilo
+## amarelo no meio. COLOR.a = 1 onde a cor da flor (dado de cada instância)
+## tinge a pétala; o pistilo fica com a cor própria.
+static func hibiscus_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var length := 0.075
+	var rows := 4
+	var cols := 4
+	for k in 5:
+		var a := k * TAU / 5.0
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		var grid := []
+		for i in rows + 1:
+			var f := float(i) / rows
+			var row := []
+			for j in cols + 1:
+				var u := float(j) / cols * 2.0 - 1.0
+				var w := 0.048 * sin(PI * clampf(f * 0.85 + 0.12, 0.0, 1.0)) * (1.0 - 0.15 * f)
+				# concha: a pétala sobe para fora e as bordas levantam um pouco
+				var y := 0.03 * f * f + 0.012 * u * u * f + 0.004 * sin(f * 9.0 + u * 3.0)
+				row.append(dir * (0.006 + f * length) + side * u * w + Vector3.UP * y)
+			grid.append(row)
+		for i in rows:
+			for j in cols:
+				var q := [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]
+				for idx in [0, 2, 1, 0, 3, 2]:
+					var c: Array = q[idx]
+					var f := float(c[0]) / rows
+					# garganta escura no meio da flor
+					var throat := 1.0 - smoothstep(0.0, 0.35, f)
+					st.set_color(Color(1.0, 1.0, 1.0, 1.0).lerp(Color(0.35, 0.05, 0.08, 0.4), throat))
+					st.add_vertex(grid[c[0]][c[1]])
+	# pistilo
+	var stem := CylinderMesh.new()
+	stem.top_radius = 0.003
+	stem.bottom_radius = 0.004
+	stem.height = 0.06
+	stem.radial_segments = 5
+	stem.rings = 1
+	var tip := SphereMesh.new()
+	tip.radius = 0.008
+	tip.height = 0.016
+	tip.radial_segments = 6
+	tip.rings = 3
+	var lean := Basis(Vector3.RIGHT, 0.35)
+	for part in [[stem, Transform3D(lean, lean * Vector3(0, 0.03, 0)), Color(0.95, 0.85, 0.75, 0.6)],
+			[tip, Transform3D(lean, lean * Vector3(0, 0.062, 0)), Color(0.98, 0.78, 0.1, 0.0)]]:
+		var arrays: Array = (part[0] as PrimitiveMesh).get_mesh_arrays()
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var xf: Transform3D = part[1]
+		for i in arrays[Mesh.ARRAY_INDEX]:
+			st.set_color(part[2])
+			st.add_vertex(xf * verts[i])
+	st.generate_normals()
+	var mesh := st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://world/flower.gdshader")
+	mesh.surface_set_material(0, mat)
 	return mesh
 
 

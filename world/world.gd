@@ -6,6 +6,7 @@ const Terrain := preload("res://world/terrain.gd")
 const Props := preload("res://world/props.gd")
 const ShellScript := preload("res://world/shell.gd")
 const Wildlife := preload("res://world/wildlife.gd")
+const Birds := preload("res://world/birds.gd")
 const Sharks := preload("res://world/sharks.gd")
 const Hut := preload("res://world/hut.gd")
 const MermaidHouse := preload("res://world/mermaid_house.gd")
@@ -37,6 +38,7 @@ var env: Environment
 
 var sharks: Node3D
 var wildlife: Node3D
+var birds: Node3D
 var sun: DirectionalLight3D
 ## Luz fraca e azulada da lua, acesa só quando o sol se põe.
 var moon: DirectionalLight3D
@@ -70,6 +72,12 @@ var _used: Array[Vector3] = []
 ## Áreas sem vegetação nem pedras: (x, z, raio).
 var _clear_zones: Array[Vector3] = []
 var _shell_spots: Array[Vector3] = []
+## Lugares onde os pássaros pousam: {pos, kind, yaw, taken} (veja birds.gd).
+var _perches: Array = []
+## Flores de hibisco nos arbustos: [posição, normal].
+var _flowers: Array = []
+## Construções que os pássaros contornam voando: [base, raio, altura].
+var _bird_obstacles: Array = []
 var _solids: StaticBody3D
 var _time := 0.0
 var _was_underwater := false
@@ -299,6 +307,13 @@ func _build_pier(angle: float) -> Vector3:
 	while i < length:
 		_used.append(start + dir * i)
 		i += 4.0
+	# topo dos postes (Props.pier: a 1,25 m do meio, a cada 5 m, 40 cm acima do deque)
+	for side in [-1.0, 1.0]:
+		var z := 1.0
+		while z < length + 0.1:
+			_perches.append({"pos": pier.transform * Vector3(side * 1.25, deck_y + 0.42, z), "kind": "post",
+				"yaw": 0.9 + _rng.randf_range(-0.25, 0.25), "taken": false})
+			z += 5.0
 	return start + dir * (length - 1.5) + Vector3(0, deck_y - start.y, 0)
 
 
@@ -307,6 +322,7 @@ func _build_hut() -> void:
 	var hut := Hut.new()
 	var x := -14.0
 	var z := -13.0
+	_bird_obstacles.append([Vector3(x, terrain.height(x, z), z), 7.0, 8.0])
 	var body := hut.build(terrain, x, z)
 	add_child(body)
 	var door := hut.entrance()
@@ -335,6 +351,11 @@ func _build_lighthouse() -> void:
 	places["farol"] = door
 	places["varanda"] = lighthouse.gallery_point()
 	counts["Farol"] = 1
+	var base := Vector3(x, lighthouse.position.y, z)
+	_bird_obstacles.append([base, 5.5, lighthouse.height() + 1.0])
+	for p in lighthouse.rail_points(12):
+		var out: Vector3 = p - base
+		_perches.append({"pos": p, "kind": "rail", "yaw": atan2(-out.x, -out.z), "taken": false})
 	_clear_zones.append(Vector3(x, z, 7.5))
 	_clear_zones.append(Vector3(door.x, door.z, 3.5))
 	_used.append(Vector3(x, 0.0, z))
@@ -451,6 +472,8 @@ func _build_palms() -> void:
 		mi.scale = Vector3(s, s, s)
 		add_child(mi)
 		_tally("Palmeiras")
+		var crown: Vector3 = mi.transform * (mi.mesh.get_meta("crown") as Vector3)
+		_perches.append({"pos": crown + Vector3(0, 0.05, 0), "kind": "palm", "yaw": INF, "taken": false})
 		_add_collider(trunk_shape, Transform3D(Basis.IDENTITY, p + Vector3(0, 1.5, 0)))
 
 
@@ -525,16 +548,74 @@ func _build_bushes() -> void:
 	var variants: Array[ArrayMesh] = []
 	for i in 3:
 		variants.append(Props.rock_mesh(_rng, Color(0.13, _rng.randf_range(0.24, 0.34), 0.09), 0.75, 0.35))
+	# hibiscos em parte dos arbustos (sorteio à parte, para não mudar o resto do mundo)
+	var flower_rng := RandomNumberGenerator.new()
+	flower_rng.seed = 1807
+	var flower_xf: Array[Transform3D] = []
+	var flower_col: Array[Color] = []
+	var palette := [Color(0.9, 0.08, 0.12), Color(0.98, 0.42, 0.58), Color(1.0, 0.36, 0.04), Color(0.99, 0.82, 0.2), Color(0.95, 0.2, 0.35)]
 	for i in 70:
 		var p := _spot(1.9, 20.0, 2.5, 100.0)
 		if not p.is_finite():
 			continue
 		var mi := MeshInstance3D.new()
-		mi.mesh = variants[_rng.randi() % variants.size()]
+		var variant := _rng.randi() % variants.size()
+		mi.mesh = variants[variant]
 		var s := _rng.randf_range(0.5, 1.3)
 		mi.transform = Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled_local(Vector3(s, s * 0.9, s)), p + Vector3(0, s * 0.25, 0))
 		add_child(mi)
 		_tally("Arbustos")
+		if flower_rng.randf() < 0.45:
+			var color: Color = palette[flower_rng.randi() % palette.size()]
+			_add_flowers(mi, flower_rng, color, flower_xf, flower_col)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = Props.hibiscus_mesh()
+	mm.instance_count = flower_xf.size()
+	for i in flower_xf.size():
+		mm.set_instance_transform(i, flower_xf[i])
+		mm.set_instance_custom_data(i, flower_col[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Flores"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	counts["Flores"] = flower_xf.size()
+
+
+## Põe de 3 a 6 flores na parte de cima do arbusto, viradas para fora.
+func _add_flowers(bush: MeshInstance3D, rng: RandomNumberGenerator, color: Color, xforms: Array[Transform3D], colors: Array[Color]) -> void:
+	var arrays := bush.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var xf := bush.transform
+	var nbasis := xf.basis.inverse().transposed()
+	var placed: Array[Vector3] = []
+	var want := rng.randi_range(3, 6)
+	for k in 40:
+		if placed.size() >= want:
+			break
+		var i := rng.randi() % verts.size()
+		var n := (nbasis * normals[i]).normalized()
+		if n.y < 0.15:
+			continue
+		var p := xf * verts[i]
+		var ok := true
+		for q in placed:
+			if q.distance_to(p) < 0.25:
+				ok = false
+		if not ok:
+			continue
+		placed.append(p)
+		var up := n.lerp(Vector3.UP, 0.25).normalized()
+		var ref := Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
+		var bx := up.cross(ref).normalized()
+		var basis := Basis(bx, up, bx.cross(up)).rotated(up, rng.randf() * TAU)
+		var size := rng.randf_range(0.85, 1.2)
+		xforms.append(Transform3D(basis.scaled_local(Vector3.ONE * size), p - n * 0.01))
+		colors.append(color.lerp(Color.WHITE, rng.randf_range(0.0, 0.12)))
+		_flowers.append([p, n])
 
 
 ## Capim nas colinas e tufos esparsos na parte alta da praia, num único MultiMesh.
@@ -581,10 +662,6 @@ func _build_wildlife() -> void:
 	wildlife = life
 	life.name = "Wildlife"
 	add_child(life)
-	for i in 7:
-		var a := _rng.randf() * TAU
-		var c := Vector3(cos(a) * 70.0, _rng.randf_range(14.0, 26.0), sin(a) * 70.0)
-		life.add_gull(c, _rng.randf_range(18.0, 45.0), _rng.randf_range(0.18, 0.3) * (1.0 if i % 2 == 0 else -1.0), _rng.randf() * TAU)
 	var colors := [Color(1.0, 0.55, 0.15), Color(0.95, 0.85, 0.2), Color(0.3, 0.7, 1.0), Color(1.0, 0.4, 0.55)]
 	for i in 8:
 		var p := _spot(-9.0, -2.5, 12.0, 170.0)
@@ -598,6 +675,12 @@ func _build_wildlife() -> void:
 	shark_rng.seed = 77
 	sharks.populate(self, terrain, shark_rng)
 	sharks.spotted.connect(func(species: String) -> void: hud.show_message("%s — é manso, só está passeando" % species, 4.0))
+
+	birds = Birds.new()
+	birds.name = "Birds"
+	add_child(birds)
+	birds.setup(self, terrain, _perches, _flowers, _bird_obstacles)
+	birds.spotted.connect(func(text: String) -> void: hud.show_message(text, 5.0))
 
 
 func _build_audio() -> void:

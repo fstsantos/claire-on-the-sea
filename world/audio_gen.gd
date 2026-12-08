@@ -1,5 +1,6 @@
 extends RefCounted
-## Sons gerados por código (sem arquivos de áudio): mar, respingo e sininho.
+## Sons gerados por código (sem arquivos de áudio): mar, respingo, sininho,
+## canto da sereia e os cantos dos pássaros.
 
 const RATE := 22050
 
@@ -159,3 +160,121 @@ static func mermaid_song() -> AudioStreamWAV:
 			g *= float(n - i) / fade
 		out[i] *= g
 	return _wav(out, false)
+
+
+# --- cantos dos pássaros ---
+
+## Soma uma nota com harmônicos em `out`: a frequência desliza de f0 para f1, o
+## formante realça os harmônicos perto de `formant`, `rough` deixa a voz rouca
+## (tremida e áspera) e `noise` mistura chiado.
+static func _bird_note(out: PackedFloat32Array, rng: RandomNumberGenerator, start: float, dur: float, f0: float, f1: float,
+		formant: float, width: float, rough: float, noise: float, amp: float, attack := 0.015) -> void:
+	var i0 := int(start * RATE)
+	var n := int(dur * RATE)
+	var phase := 0.0
+	var hiss := 0.0
+	var jitter := 0.0
+	for i in n:
+		if i0 + i >= out.size():
+			break
+		var t := float(i) / n
+		jitter += (rng.randf_range(-1.0, 1.0) - jitter) * 0.05
+		var f := lerpf(f0, f1, t) * (1.0 + jitter * 0.06 * rough)
+		phase += TAU * f / RATE
+		var s := 0.0
+		for k in range(1, 7):
+			var fk := f * k
+			if fk > RATE * 0.45:
+				break
+			s += sin(phase * k) * (exp(-pow((fk - formant) / width, 2.0)) + 0.2 / k)
+		var sec := t * dur
+		var env := minf(sec / attack, 1.0) * pow(1.0 - t, 0.7)
+		var am := 1.0 - rough * 0.45 * (0.5 + 0.5 * sin(TAU * 52.0 * sec + jitter * 3.0))
+		hiss += (rng.randf_range(-1.0, 1.0) - hiss) * 0.45
+		out[i0 + i] += (s * am * (1.0 - noise) + hiss * noise * 2.5) * env * amp
+
+
+static func _bird_wav(out: PackedFloat32Array, peak := 0.8) -> AudioStreamWAV:
+	var top := 0.0
+	for v in out:
+		top = maxf(top, absf(v))
+	for i in out.size():
+		out[i] *= peak / maxf(top, 0.0001)
+	return _wav(out, false)
+
+
+static func _buffer(seconds: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(int(seconds * RATE))
+	return out
+
+
+## Gaivotão: "quiau quiá-quiá-quiá", agudo e anasalado, descendo.
+static func gull_call() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	var out := _buffer(1.25)
+	_bird_note(out, rng, 0.0, 0.36, 1350.0, 880.0, 2600.0, 1300.0, 0.25, 0.04, 1.0, 0.03)
+	var t := 0.45
+	for k in 3:
+		_bird_note(out, rng, t, 0.2, 1250.0, 950.0, 2500.0, 1200.0, 0.3, 0.04, 0.85 - k * 0.1)
+		t += 0.26
+	return _bird_wav(out)
+
+
+## Trinta-réis: "quii-rrit" rascante.
+static func tern_call() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 32
+	var out := _buffer(0.5)
+	_bird_note(out, rng, 0.0, 0.16, 2500.0, 2800.0, 3200.0, 1500.0, 0.2, 0.05, 1.0)
+	_bird_note(out, rng, 0.14, 0.26, 2700.0, 2100.0, 3000.0, 1400.0, 1.0, 0.12, 0.9)
+	return _bird_wav(out)
+
+
+## Atobá: um "honc" rouco e curto.
+static func booby_call() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 33
+	var out := _buffer(0.6)
+	_bird_note(out, rng, 0.0, 0.22, 420.0, 360.0, 1100.0, 700.0, 0.8, 0.3, 1.0)
+	_bird_note(out, rng, 0.28, 0.22, 400.0, 340.0, 1100.0, 700.0, 0.8, 0.3, 0.8)
+	return _bird_wav(out, 0.7)
+
+
+## Garça: um "craaac" grave e áspero.
+static func egret_call() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 34
+	var out := _buffer(0.5)
+	_bird_note(out, rng, 0.0, 0.42, 210.0, 170.0, 900.0, 600.0, 1.0, 0.35, 1.0, 0.01)
+	return _bird_wav(out, 0.75)
+
+
+## Maçarico: "tuíc tuíc" bem curtinho.
+static func sanderling_call() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 35
+	var out := _buffer(0.32)
+	for k in 3:
+		_bird_note(out, rng, k * 0.1, 0.05, 3600.0, 4400.0, 4000.0, 900.0, 0.0, 0.0, 1.0 - k * 0.15, 0.004)
+	return _bird_wav(out, 0.6)
+
+
+## Arara: um "RRÁÁÁ" forte e rasgado.
+static func macaw_call() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 36
+	var out := _buffer(0.65)
+	_bird_note(out, rng, 0.0, 0.58, 780.0, 640.0, 2200.0, 1600.0, 1.0, 0.22, 1.0, 0.02)
+	return _bird_wav(out, 0.9)
+
+
+## Beija-flor: "tsip-tsip-tsip" agudinho.
+static func hummingbird_call() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 37
+	var out := _buffer(0.25)
+	for k in 3:
+		_bird_note(out, rng, k * 0.07, 0.03, 7400.0, 6400.0, 7000.0, 1500.0, 0.0, 0.0, 1.0, 0.003)
+	return _bird_wav(out, 0.5)

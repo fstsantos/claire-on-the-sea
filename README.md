@@ -13,7 +13,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 ## O que tem no jogo
 
 - **Menu de pausa** no Esc (Continuar, Opções, Sobre, Sair). Nas Opções dá para mudar volume, sensibilidade do mouse, inverter o mouse e tela cheia, e elas ficam salvas.
-- **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos, além de uma ilhota pequena ali perto.
+- **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos (alguns com flores de hibisco), além de uma ilhota pequena ali perto.
 - **Um píer de madeira** entrando no mar e um guarda-sol na praia onde a Claire começa.
 - **Uma cabana estilo "Lagoa Azul"** perto do meio da ilha. Ela fica sobre palafitas, tem paredes de taquara e telhado de folhas de palmeira. Tem também varanda com rede e, dentro, cama de bambu, mesa de toco e cocos.
 - **Um farol listrado de vermelho e branco** na beira da praia, à esquerda de quem olha o mar no começo. Dentro, uma escada caracol sobe três andares colada na parede, com janelinhas, corrimão, luminárias e barris e caixotes guardados embaixo dos degraus. Lá em cima fica a sala da lanterna, com a lente girando, e uma porta para a varanda circular com guarda-corpo, onde dá para andar em volta e ver a ilha toda. Quando o sol se põe, o farol acende os fachos e eles giram sobre o mar.
@@ -21,7 +21,17 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 - **O mar** com ondas, maré, espuma e mergulho. Embaixo d'água há corais, algas e cardumes de peixes coloridos.
 - **Tubarões mansos** de 7 espécies, que só estão passeando.
 - **Dia e noite de verdade**: um dia inteiro dura 1 hora. O jogo começa às 7h30, o sol se põe às 18h com o céu alaranjado, e de noite aparecem as estrelas, a lua e os fachos do farol girando. A hora fica no canto de cima da tela.
-- **Gaivotas** voando sobre a ilha.
+- **Pássaros de 8 espécies**, cada uma com o seu jeito:
+  - **Gaivotão**: voa em círculos sobre a praia e pousa nos postes do píer, no corrimão do farol, na areia ou boiando no mar.
+  - **Tesourão** (fragata): plana lá no alto, quase sem bater as asas, com a cauda em forma de tesoura. O macho tem o papo vermelho e a fêmea, o peito branco.
+  - **Atobá-marrom**: patrulha o mar e mergulha de cabeça para pescar. Depois boia um pouco e levanta voo de novo.
+  - **Trinta-réis-real**: voa perto da costa, para no ar batendo as asas e pesca no raso.
+  - **Garça-branca**: anda devagarinho no raso e dá botes com o bico. Se a Claire chega perto, voa para outro trecho da costa.
+  - **Maçarico-branco**: anda em bando na beira d'água, correndo atrás das ondas. Com susto, o bando inteiro voa junto sobre o mar.
+  - **Arara-vermelha**: vive em casal no alto das palmeiras e voa de uma para outra gritando.
+  - **Beija-flor-tesoura**: para no ar na frente das flores dos arbustos e dispara de uma para outra.
+
+  Cada espécie tem o seu canto. Na primeira vez que a Claire chega perto de uma delas, aparece o nome dela na tela. Quando escurece, os pássaros vão dormir (com a cabeça escondida nas costas) e acordam de manhã.
 - **Um segredo no fundo do mar** (veja abaixo, se quiser estragar a surpresa 😉).
 
 ## Controles
@@ -47,11 +57,11 @@ Aperte **'** para abrir o console e digite os comandos com ou sem a barra (`/aju
 | Comando | O que faz |
 |---|---|
 | `/ajuda` | lista os comandos |
-| `/status [mundo\|claire\|conchas\|tubaroes\|bichos\|cenario]` | mostra detalhes do mundo |
+| `/status [mundo\|claire\|conchas\|tubaroes\|passaros\|peixes\|cenario]` | mostra detalhes do mundo (`/status garca` mostra só uma espécie de pássaro) |
 | `/tp inicio \| pier \| ilhota \| centro \| casa \| farol \| varanda` | leva a Claire para um lugar |
-| `/tp <x> <z>` ou `/tp concha [n]` ou `/tp tubarao [espécie]` | leva a Claire para uma posição, concha ou tubarão |
-| `/criar tubarao <espécie> [n] \| concha [n] \| gaivota [n] \| cardume [n]` | cria coisas perto da Claire |
-| `/remover tubaroes \| conchas \| gaivotas \| peixes \| tudo` | tira coisas do mundo |
+| `/tp <x> <z>` ou `/tp concha [n]` ou `/tp tubarao [espécie]` ou `/tp passaro [espécie]` | leva a Claire para uma posição, concha, tubarão ou pássaro |
+| `/criar tubarao <espécie> [n] \| passaro <espécie> [n] \| concha [n] \| cardume [n]` | cria coisas perto da Claire (`/criar arara`, `/criar gaivota 3` também valem) |
+| `/remover tubaroes \| passaros [espécie] \| conchas \| peixes \| tudo` | tira coisas do mundo |
 | `/coletar [n \| todas]` | coleta conchas |
 | `/velocidade [claire\|tubaroes] <mult>` | deixa mais rápido ou mais devagar |
 | `/pulo <mult>` | pulo mais alto |
@@ -118,12 +128,15 @@ world/      a ilha, o mar, o céu, os bichos, as casas e os sons
   hut.gd            a cabana "Lagoa Azul"
   lighthouse.gd     o farol (escada caracol, lanterna e varanda)
   sharks.gd         os tubarões
-  wildlife.gd       gaivotas e cardumes
+  birds.gd          os pássaros: como cada espécie voa, pousa, come e dorme
+  bird_species.gd   a ficha de cada espécie (forma, cores, asas, jeito de voar)
+  bird_mesh.gd      monta o corpo, a cabeça, as asas e as pernas dos pássaros
+  wildlife.gd       os cardumes
   shell.gd          as conchas
   mermaid.gd        a sereia e o peixinho
   mermaid_house.gd  a mansão da sereia
   audio_gen.gd      todos os sons, gerados por código
-  *.gdshader        água, céu, capim, folhas, tubarões, cauda da sereia
+  *.gdshader        água, céu, capim, folhas, flores, pássaros, tubarões, cauda da sereia
 player/     a Claire: movimento, câmera e o modelo 3D
 ui/         a tela (contador de conchas, mensagens), o console,
             o menu de pausa (pause_menu.gd) e as opções salvas (settings.gd)

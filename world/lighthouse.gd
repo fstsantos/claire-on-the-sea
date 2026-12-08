@@ -123,6 +123,14 @@ func gallery_point() -> Vector3:
 	return _to_world(_p(PI * 0.5, (LANTERN_R + GALLERY_R) * 0.5, TOP_Y))
 
 
+## Pontos em cima do corrimão da varanda, no mundo (os gaivotões pousam ali).
+func rail_points(count: int) -> Array:
+	var out := []
+	for i in count:
+		out.append(_to_world(_p(TAU * (i + 0.5) / count, GALLERY_R - 0.1, TOP_Y + 1.19)))
+	return out
+
+
 ## Altura do topo (ponta do para-raios) acima do chão, para o /status.
 func height() -> float:
 	return TOP_Y + GLASS_TOP + 3.6 - _low

@@ -224,10 +224,10 @@ func _reg(names: Array, fn: Callable, usage: String, about: String) -> void:
 
 func _register() -> void:
 	_reg(["ajuda", "help", "?"], _cmd_help, "/ajuda", "lista os comandos")
-	_reg(["status"], _cmd_status, "/status [mundo|claire|conchas|tubaroes|bichos|cenario]", "detalhe de todas as entidades do mundo")
-	_reg(["tp"], _cmd_tp, "/tp <x> <z> | <x> <y> <z> | concha [n] | tubarao [espécie] | inicio | pier | ilhota | centro | casa | farol | varanda", "teleporta a Claire")
-	_reg(["criar", "spawn"], _cmd_spawn, "/criar tubarao <espécie> [n] | concha [n] | gaivota [n] | cardume [n]", "cria entidades perto da Claire")
-	_reg(["remover", "remove"], _cmd_remove, "/remover tubaroes [espécie] | conchas | gaivotas | peixes | tudo", "tira entidades do mundo")
+	_reg(["status"], _cmd_status, "/status [mundo|claire|conchas|tubaroes|passaros|peixes|cenario]", "detalhe de todas as entidades do mundo")
+	_reg(["tp"], _cmd_tp, "/tp <x> <z> | <x> <y> <z> | concha [n] | tubarao [espécie] | passaro [espécie] | inicio | pier | ilhota | centro | casa | farol | varanda", "teleporta a Claire")
+	_reg(["criar", "spawn"], _cmd_spawn, "/criar tubarao <espécie> [n] | passaro <espécie> [n] | concha [n] | cardume [n]", "cria entidades perto da Claire")
+	_reg(["remover", "remove"], _cmd_remove, "/remover tubaroes [espécie] | passaros [espécie] | conchas | peixes | tudo", "tira entidades do mundo")
 	_reg(["coletar"], _cmd_collect, "/coletar [n | todas]", "coleta a concha mais próxima, a de número n ou todas")
 	_reg(["velocidade"], _cmd_speed, "/velocidade [claire|tubaroes] <mult>", "multiplica a velocidade (1 = normal)")
 	_reg(["pulo"], _cmd_jump, "/pulo <mult>", "multiplica a força do pulo (1 = normal)")
@@ -309,7 +309,10 @@ func _cmd_status(a: Array[String]) -> void:
 	if all or what.begins_with("tubar"):
 		_status_sharks()
 		shown = true
-	if all or what.begins_with("bicho") or what.begins_with("gaivota") or what.begins_with("peixe"):
+	if all or what.begins_with("bicho") or what.begins_with("passaro") or what.begins_with("ave") or _bird_index(what) >= 0:
+		_status_birds(_bird_index(what))
+		shown = true
+	if all or what.begins_with("bicho") or what.begins_with("peixe") or what.begins_with("cardume"):
 		_status_wildlife()
 		shown = true
 	if all or what.begins_with("cenario"):
@@ -399,14 +402,41 @@ func _status_sharks() -> void:
 			i + 1, s.name, s.len, _v(p), world.water_level() - p.y, s.speed * world.sharks.speed_scale, _dist(p)])
 
 
+## Espécie de pássaro pelo nome digitado (ou -1).
+func _bird_index(text: String) -> int:
+	if text.length() < 3 or text.begins_with("passaro") or text.begins_with("ave"):
+		return -1
+	return world.birds.species_index(text)
+
+
+func _bird_names() -> String:
+	var names: Array[String] = []
+	for sp in world.birds.species():
+		names.append(norm(sp.name).split("-")[0])
+	return ", ".join(names)
+
+
+func _status_birds(only := -1) -> void:
+	var bd: Node3D = world.birds
+	var list: Array = bd.all()
+	var kinds: Array = bd.species()
+	_title("PÁSSAROS — %d, de %d espécies" % [list.size(), kinds.size()])
+	for i in kinds.size():
+		if only >= 0 and i != only:
+			continue
+		var mine: Array = list.filter(func(b) -> bool: return b.index == i)
+		mine.sort_custom(func(x, y) -> bool: return _dist(x.pos) < _dist(y.pos))
+		_print("  %s — %d" % [kinds[i].name, mine.size()])
+		var limit := mine.size() if only >= 0 else mini(mine.size(), 4)
+		for k in limit:
+			var b = mine[k]
+			_print("     %s  %-14s  %3.0f m de altura  %6.0f m" % [_v(b.pos), bd.state_name(b), b.pos.y - world.ground_height(b.pos), _dist(b.pos)])
+		if limit < mine.size():
+			_print("     ... e mais %d (veja /status %s)" % [mine.size() - limit, norm(kinds[i].name).split("-")[0]])
+
+
 func _status_wildlife() -> void:
 	var life: Node3D = world.wildlife
-	_title("GAIVOTAS — %d" % life.gull_count())
-	var gulls: Array = life.gulls()
-	for i in gulls.size():
-		var g: Dictionary = gulls[i]
-		var p: Vector3 = g.node.position
-		_print("  %2d  %s  círculo de %2.0f m  %6.0f m" % [i + 1, _v(p), g.radius, _dist(p)])
 	var centers: Array = life.school_centers
 	_title("PEIXES — %d em %d cardumes" % [life.fish_count(), centers.size()])
 	for i in centers.size():
@@ -467,6 +497,23 @@ func _cmd_tp(a: Array[String]) -> void:
 		var side: Vector3 = best.node.global_transform.basis.x
 		dest = best.pos + Vector3(side.x, 0.0, side.z).normalized() * (best.len * 0.5 + 2.5)
 		label = "o " + best.name.to_lower()
+	elif key.begins_with("passaro") or key.begins_with("ave") or _bird_index(key) >= 0:
+		var index := _bird_index(key)
+		if index < 0 and a.size() > 1:
+			index = _bird_index(norm(a[1]))
+		var best = null
+		for b in world.birds.all():
+			if (index < 0 or b.index == index) and (best == null or _dist(b.pos) < _dist(best.pos)):
+				best = b
+		if best == null:
+			_err("Nenhum pássaro assim por aqui.")
+			return
+		# do lado, mas longe o bastante para não espantar
+		var ang := _rng.randf() * TAU
+		dest = best.pos + Vector3(cos(ang), 0.0, sin(ang)) * (best.sp.flee + 1.5)
+		if world.birds.state_name(best) not in ["pousado", "boiando"]:
+			dest.y = -100.0
+		label = "o " + best.sp.name.to_lower() if not best.sp.name.begins_with("Garça") and not best.sp.name.begins_with("Arara") else "a " + best.sp.name.to_lower()
 	elif world.places.has(key):
 		dest = world.places[key]
 		label = key
@@ -526,13 +573,19 @@ func _cmd_spawn(a: Array[String]) -> void:
 				p = here + Vector3(cos(ang), 0.0, sin(ang)) * _rng.randf_range(3.0, 14.0)
 			world.add_shell_at(p.x, p.z)
 		_ok("%d concha(s) criada(s). Agora são %d no mundo." % [n, world.shells().size()])
-	elif kind.begins_with("gaivota"):
-		var n := _count_arg(a, 1, 100)
-		for i in n:
-			var c := Vector3(here.x, maxf(here.y, 0.0) + _rng.randf_range(9.0, 20.0), here.z)
-			var dir := 1.0 if _rng.randf() < 0.5 else -1.0
-			world.wildlife.add_gull(c, _rng.randf_range(8.0, 26.0), _rng.randf_range(0.2, 0.4) * dir, _rng.randf() * TAU)
-		_ok("%d gaivota(s) criada(s). Total: %d." % [n, world.wildlife.gull_count()])
+	elif kind.begins_with("passaro") or kind.begins_with("ave") or _bird_index(kind) >= 0:
+		var generic := _bird_index(kind) < 0
+		var index := _bird_index(norm(a[1])) if generic and a.size() > 1 else _bird_index(kind)
+		if index < 0:
+			_err("Diga a espécie: %s." % _bird_names())
+			return
+		var made := 0
+		for i in _count_arg(a, 2 if generic else 1, 30):
+			made += world.birds.spawn(index, here)
+		if made == 0:
+			_err("Não achei lugar para essa espécie por aqui.")
+		else:
+			_ok("%d × %s perto da Claire. Agora são %d pássaros." % [made, world.birds.species()[index].name, world.birds.count()])
 	elif kind.begins_with("cardume") or kind.begins_with("peixe"):
 		var ground: float = world.ground_height(here)
 		if ground > -1.8:
@@ -568,13 +621,19 @@ func _cmd_remove(a: Array[String]) -> void:
 		_ok("%d tubarão(ões) removido(s). Restam %d." % [world.sharks.remove(index), world.sharks.all().size()])
 	elif kind.begins_with("concha"):
 		_ok("%d concha(s) removida(s)." % world.remove_shells())
-	elif kind.begins_with("gaivota"):
-		_ok("%d gaivota(s) removida(s)." % world.wildlife.clear_gulls())
+	elif kind.begins_with("passaro") or kind.begins_with("ave") or _bird_index(kind) >= 0:
+		var index := _bird_index(kind)
+		if index < 0 and a.size() > 1:
+			index = _bird_index(norm(a[1]))
+			if index < 0:
+				_err("Espécie desconhecida: %s (%s)" % [a[1], _bird_names()])
+				return
+		_ok("%d pássaro(s) removido(s). Restam %d." % [world.birds.remove(index), world.birds.count()])
 	elif kind.begins_with("peixe") or kind.begins_with("cardume"):
 		_ok("%d peixe(s) removido(s)." % world.wildlife.clear_fish())
 	elif kind == "tudo":
-		_ok("Removidos: %d tubarões, %d conchas, %d gaivotas, %d peixes." % [
-			world.sharks.remove(-1), world.remove_shells(), world.wildlife.clear_gulls(), world.wildlife.clear_fish()])
+		_ok("Removidos: %d tubarões, %d conchas, %d pássaros, %d peixes." % [
+			world.sharks.remove(-1), world.remove_shells(), world.birds.remove(-1), world.wildlife.clear_fish()])
 	else:
 		_usage("remover")
 
