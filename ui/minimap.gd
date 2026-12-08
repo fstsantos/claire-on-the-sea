@@ -1,0 +1,196 @@
+extends Control
+## Minimapa redondo no canto de cima à esquerda, no estilo do GTA: o mapa gira
+## junto com a câmera (o alto do círculo é para onde ela olha), a seta no meio é
+## a Claire apontando para onde ela está virada e o "N" corre pela borda
+## marcando o norte. Afasta o zoom quando ela corre, voa ou sobe no farol.
+##
+## O desenho do mapa é feito uma vez só, em bake() (pode rodar numa thread):
+## mar com a cor mudando com a fundura, espuma na beira, areia, capim, morros
+## com sombra de relevo, e as construções (píer, cabana, farol) por cima.
+
+const MapShader := preload("res://ui/minimap.gdshader")
+
+## O mapa cobre de -MAP_HALF a +MAP_HALF metros em x e em z (a ilha e a ilhota).
+const MAP_HALF := 192.0
+const MAP_PX := 768
+## Diâmetro do minimapa na tela (na resolução base de 1600×900) e margem do canto.
+const DIAMETER := 230.0
+const MARGIN := 20.0
+## Metros do centro até a borda: andando, e o máximo afastado.
+const ZOOM_NEAR := 55.0
+const ZOOM_FAR := 140.0
+## Nível do mar usado no desenho (a maré sobe e desce em volta dele).
+const SEA := 0.07
+
+const DEEP := Color(0.1, 0.2, 0.3)
+const MID := Color(0.15, 0.35, 0.46)
+const SHALLOW := Color(0.3, 0.62, 0.64)
+const FOAM := Color(0.78, 0.88, 0.85)
+const SAND := Color(0.82, 0.74, 0.55)
+const GRASS := Color(0.37, 0.5, 0.27)
+const HILL := Color(0.25, 0.37, 0.2)
+
+## O mundo (world.gd): de onde vêm a Claire e a câmera.
+var world: Node3D
+## Imagem feita por bake().
+var map_image: Image
+
+var _mat: ShaderMaterial
+var _arrow: Control
+var _north: Control
+var _radius := ZOOM_NEAR
+
+
+## Desenha o mapa. `shapes` são as construções vistas de cima, na ordem em que
+## são pintadas: {"rect": [centro (x, z), meia largura, meio comprimento, giro],
+## "color", "edge"} ou {"disk": [centro, raio], "color", "edge"}; "edge" é a
+## cor do contorno de 0,4 m (opcional).
+static func bake(terrain: Node, shapes: Array) -> Image:
+	var n := MAP_PX
+	var step := MAP_HALF * 2.0 / n
+	var heights := PackedFloat32Array()
+	heights.resize(n * n)
+	for j in n:
+		var z := -MAP_HALF + (j + 0.5) * step
+		for i in n:
+			heights[j * n + i] = terrain.height(-MAP_HALF + (i + 0.5) * step, z)
+
+	var data := PackedByteArray()
+	data.resize(n * n * 3)
+	for j in n:
+		for i in n:
+			var k := j * n + i
+			var h := heights[k]
+			var c: Color
+			if h < SEA:
+				var depth := SEA - h
+				c = SHALLOW.lerp(MID, smoothstep(0.3, 3.5, depth)).lerp(DEEP, smoothstep(4.0, 16.0, depth))
+				c = c.lerp(FOAM, (1.0 - smoothstep(0.0, 0.35, depth)) * 0.7)
+			else:
+				c = SAND.lerp(GRASS, smoothstep(1.9, 3.0, h)).lerp(HILL, smoothstep(4.5, 8.5, h))
+				# sombra de relevo com luz vindo do noroeste (alto à esquerda do mapa)
+				var dx := heights[j * n + mini(i + 1, n - 1)] - heights[j * n + maxi(i - 1, 0)]
+				var dz := heights[mini(j + 1, n - 1) * n + i] - heights[maxi(j - 1, 0) * n + i]
+				c *= 1.0 + clampf(-(dx + dz) * 0.9, -0.22, 0.22)
+			data[k * 3] = int(clampf(c.r, 0.0, 1.0) * 255.0)
+			data[k * 3 + 1] = int(clampf(c.g, 0.0, 1.0) * 255.0)
+			data[k * 3 + 2] = int(clampf(c.b, 0.0, 1.0) * 255.0)
+
+	for s in shapes:
+		if s.has("edge"):
+			_paint(data, s, 0.4, s.edge)
+		_paint(data, s, 0.0, s.color)
+	return Image.create_from_data(n, n, false, Image.FORMAT_RGB8, data)
+
+
+## Pinta uma forma no mapa, crescida de `grow` metros para fazer o contorno.
+static func _paint(data: PackedByteArray, s: Dictionary, grow: float, color: Color) -> void:
+	var n := MAP_PX
+	var step := MAP_HALF * 2.0 / n
+	var c: Vector2
+	var reach: float
+	if s.has("rect"):
+		c = s.rect[0]
+		reach = Vector2(s.rect[1], s.rect[2]).length() + grow
+	else:
+		c = s.disk[0]
+		reach = s.disk[1] + grow
+	var i0 := maxi(int((c.x - reach + MAP_HALF) / step), 0)
+	var i1 := mini(int((c.x + reach + MAP_HALF) / step) + 1, n - 1)
+	var j0 := maxi(int((c.y - reach + MAP_HALF) / step), 0)
+	var j1 := mini(int((c.y + reach + MAP_HALF) / step) + 1, n - 1)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			var d := Vector2(-MAP_HALF + (i + 0.5) * step, -MAP_HALF + (j + 0.5) * step) - c
+			var inside := false
+			if s.has("rect"):
+				# volta o ponto para o sistema da forma (giro em volta do eixo vertical)
+				var a: float = s.rect[3]
+				var lx := d.x * cos(a) - d.y * sin(a)
+				var lz := d.x * sin(a) + d.y * cos(a)
+				inside = absf(lx) <= s.rect[1] + grow and absf(lz) <= s.rect[2] + grow
+			else:
+				inside = d.length() <= s.disk[1] + grow
+			if inside:
+				var k := (j * n + i) * 3
+				data[k] = int(color.r * 255.0)
+				data[k + 1] = int(color.g * 255.0)
+				data[k + 2] = int(color.b * 255.0)
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	position = Vector2(MARGIN, MARGIN)
+	size = Vector2(DIAMETER, DIAMETER)
+
+	var tex := ImageTexture.create_from_image(map_image)
+	_mat = ShaderMaterial.new()
+	_mat.shader = MapShader
+	_mat.set_shader_parameter("map_tex", tex)
+	_mat.set_shader_parameter("map_half", MAP_HALF)
+	var disc := ColorRect.new()
+	disc.material = _mat
+	disc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(disc)
+
+	# a Claire: seta clara com contorno escuro, sempre no meio
+	_arrow = Control.new()
+	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arrow.position = size * 0.5
+	_arrow.draw.connect(_draw_arrow)
+	add_child(_arrow)
+
+	# "N" num disquinho escuro em cima do aro
+	_north = Control.new()
+	_north.size = Vector2(22, 22)
+	_north.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_north.draw.connect(func() -> void: _north.draw_circle(_north.size * 0.5, 10.5, Color(0.05, 0.06, 0.07, 0.92)))
+	add_child(_north)
+	var letter := Label.new()
+	letter.text = "N"
+	var ls := LabelSettings.new()
+	ls.font_size = 15
+	ls.font_color = Color(1, 1, 1)
+	letter.label_settings = ls
+	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	letter.set_anchors_preset(Control.PRESET_FULL_RECT)
+	letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_north.add_child(letter)
+
+
+func _draw_arrow() -> void:
+	var pts := PackedVector2Array([Vector2(0, -11), Vector2(8.5, 9), Vector2(0, 4.5), Vector2(-8.5, 9)])
+	# sombra, seta e contorno
+	var shadow := PackedVector2Array()
+	for p in pts:
+		shadow.append(p + Vector2(0, 1.5))
+	_arrow.draw_colored_polygon(shadow, Color(0, 0, 0, 0.35))
+	_arrow.draw_colored_polygon(pts, Color(0.96, 0.96, 0.96))
+	pts.append(pts[0])
+	_arrow.draw_polyline(pts, Color(0.05, 0.06, 0.07), 1.6, true)
+
+
+func _process(delta: float) -> void:
+	if world == null or world.player == null:
+		return
+	var player: CharacterBody3D = world.player
+	var cam_yaw: float = player.camera_rig.rotation.y
+	var face: float = player.model.rotation.y
+
+	# zoom: afasta com a velocidade e com a altura (no farol, voando)
+	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	var high: float = player.global_position.y - world.water_level() - 2.0
+	var want := ZOOM_NEAR + clampf(speed - 4.0, 0.0, 30.0) * 2.4 + clampf(high, 0.0, 60.0) * 0.8
+	_radius = lerpf(_radius, clampf(want, ZOOM_NEAR, ZOOM_FAR), 1.0 - exp(-1.5 * delta))
+
+	_mat.set_shader_parameter("center", Vector2(player.global_position.x, player.global_position.z))
+	_mat.set_shader_parameter("yaw", cam_yaw)
+	_mat.set_shader_parameter("radius_m", _radius)
+	# a seta gira o quanto a Claire está virada em relação à câmera
+	_arrow.rotation = cam_yaw - face
+	# o norte (-z do mundo) na tela, em cima do aro
+	var r := DIAMETER * 0.5
+	var dir := Vector2(sin(cam_yaw), -cos(cam_yaw))
+	_north.position = Vector2(r, r) + dir * r * 0.97 - _north.size * 0.5

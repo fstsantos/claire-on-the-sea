@@ -16,6 +16,7 @@ const Hud := preload("res://ui/hud.gd")
 const Console := preload("res://ui/console.gd")
 const PauseMenu := preload("res://ui/pause_menu.gd")
 const Opening := preload("res://ui/opening.gd")
+const Minimap := preload("res://ui/minimap.gd")
 const PlayerScene := preload("res://player/player.tscn")
 const WaterShader := preload("res://world/water.gdshader")
 const SkyShader := preload("res://world/sky.gdshader")
@@ -82,6 +83,9 @@ var _perches: Array = []
 var _flowers: Array = []
 ## Construções que os pássaros contornam voando: [base, raio, altura].
 var _bird_obstacles: Array = []
+## Construções vistas de cima, para o desenho do minimapa (veja Minimap.bake).
+var _map_shapes: Array = []
+var _map_image: Image
 var _solids: StaticBody3D
 var _time := 0.0
 var _was_underwater := false
@@ -122,6 +126,8 @@ func _ready() -> void:
 	_build_hut()
 	_build_lighthouse()
 	_build_mermaid_house(pier_start)
+	# o desenho do minimapa também sai numa thread, enquanto o resto da ilha é montado
+	var map_task := WorkerThreadPool.add_task(func() -> void: _map_image = Minimap.bake(terrain, _map_shapes))
 	counts["Guarda-sol"] = 1
 	_build_umbrella(spawn)
 	_build_palms()
@@ -135,6 +141,11 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
+	WorkerThreadPool.wait_for_task_completion(map_task)
+	var minimap := Minimap.new()
+	minimap.world = self
+	minimap.map_image = _map_image
+	hud.add_child(minimap)
 	hud.set_clock(clock_text())
 
 	_build_shells(pier_start)
@@ -327,6 +338,9 @@ func _build_pier(angle: float) -> Vector3:
 	pier.position = Vector3(start.x, 0.0, start.z)
 	pier.rotation.y = angle
 	add_child(pier)
+	var along := Vector2(sin(angle), cos(angle)) * length * 0.5
+	_map_shapes.append({"rect": [Vector2(start.x, start.z) + along, 1.3, length * 0.5, angle],
+		"color": Color(0.55, 0.4, 0.25), "edge": Color(0.27, 0.18, 0.11)})
 	var dir := Vector3(sin(angle), 0.0, cos(angle))
 	var i := 0.0
 	while i < length:
@@ -350,6 +364,8 @@ func _build_hut() -> void:
 	_bird_obstacles.append([Vector3(x, terrain.height(x, z), z), 7.0, 8.0])
 	var body := hut.build(terrain, x, z)
 	add_child(body)
+	_map_shapes.append({"rect": [Vector2(x, z + 0.95), 3.3, 3.75, 0.0],
+		"color": Color(0.66, 0.55, 0.34), "edge": Color(0.3, 0.22, 0.12)})
 	var door := hut.entrance()
 	places["casa"] = door
 	counts["Cabana"] = 1
@@ -372,6 +388,8 @@ func _build_lighthouse() -> void:
 	lighthouse.sun = sun
 	lighthouse.build(terrain, x, z, atan2(x, z))
 	add_child(lighthouse)
+	_map_shapes.append({"disk": [Vector2(x, z), 4.8], "color": Color(0.95, 0.95, 0.93), "edge": Color(0.1, 0.1, 0.12)})
+	_map_shapes.append({"disk": [Vector2(x, z), 3.0], "color": Color(0.78, 0.15, 0.13)})
 	var door: Vector3 = lighthouse.entrance()
 	places["farol"] = door
 	places["varanda"] = lighthouse.gallery_point()

@@ -1,5 +1,8 @@
 extends CanvasLayer
 ## Interface: contador de conchas, dica de controles, mensagens e o tom azul debaixo d'água.
+## O minimapa (minimap.gd) é posto aqui dentro pelo world.gd.
+
+const Minimap := preload("res://ui/minimap.gd")
 
 var _shells: Label
 var _clock: Label
@@ -22,9 +25,12 @@ func _ready() -> void:
 	_overlay.visible = false
 	add_child(_overlay)
 
-	_shells = _label(30)
+	# contador de conchas logo abaixo do minimapa (que fica no canto de cima à esquerda)
+	_shells = _label(26)
 	_shells.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_shells.position = Vector2(24, 16)
+	_shells.position = Vector2(Minimap.MARGIN, Minimap.MARGIN + Minimap.DIAMETER + 6.0)
+	_shells.size = Vector2(Minimap.DIAMETER, 36)
+	_shells.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	# Relógio do jogo no canto de cima à direita.
 	_clock = _label(26)

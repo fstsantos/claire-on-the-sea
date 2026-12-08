@@ -21,7 +21,8 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 - **20 conchas para coletar**, marcadas por fachos de luz. Cada uma toca um sininho.
 - **O mar** com ondas, maré, espuma e mergulho. Embaixo d'água há corais, algas e cardumes de peixes coloridos.
 - **Tubarões mansos** de 7 espécies, que só estão passeando.
-- **Dia e noite de verdade**: um dia inteiro dura 1 hora. O jogo começa sempre às 6h, com o sol nascendo, e o sol se põe às 18h com o céu alaranjado, e de noite aparecem as estrelas, a lua e os fachos do farol girando. A hora fica no canto de cima da tela.
+- **Minimapa redondo** no canto de cima à esquerda, no estilo do GTA: mostra a ilha, a ilhota, o mar (mais escuro onde é fundo), o píer, a cabana e o farol. Ele gira junto com a câmera, a seta no meio é a Claire, o "N" na borda aponta o norte, e o zoom afasta quando ela corre ou sobe no farol. O contador de conchas fica logo abaixo dele.
+- **Dia e noite de verdade**: um dia inteiro dura 1 hora. O jogo começa sempre às 6h, com o sol nascendo, e o sol se põe às 18h com o céu alaranjado, e de noite aparecem as estrelas, a lua e os fachos do farol girando. A hora fica no canto de cima à direita da tela.
 - **Pássaros de 8 espécies**, cada uma com o seu jeito:
   - **Gaivotão**: voa em círculos sobre a praia e pousa nos postes do píer, no corrimão do farol, na areia ou boiando no mar.
   - **Tesourão** (fragata): plana lá no alto, quase sem bater as asas, com a cauda em forma de tesoura. O macho tem o papo vermelho e a fêmea, o peito branco.
@@ -139,8 +140,9 @@ world/      a ilha, o mar, o céu, os bichos, as casas e os sons
   audio_gen.gd      todos os sons, gerados por código
   *.gdshader        água, céu, capim, folhas, flores, pássaros, tubarões, cauda da sereia
 player/     a Claire: movimento, câmera e o modelo 3D
-ui/         a tela (contador de conchas, mensagens), o console,
-            o menu de pausa (pause_menu.gd) e as opções salvas (settings.gd)
+ui/         a tela (contador de conchas, mensagens), o minimapa (minimap.gd),
+            a abertura (opening.gd), o console, o menu de pausa (pause_menu.gd)
+            e as opções salvas (settings.gd)
 tools/      ferramentas (make_icon.gd gera o ícone) e tentativas antigas
             guardadas como referência
 ```
