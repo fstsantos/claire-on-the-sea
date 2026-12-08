@@ -17,7 +17,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 - **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos (alguns com flores de hibisco), além de uma ilhota pequena ali perto.
 - **Um píer de madeira** entrando no mar e um guarda-sol na praia onde a Claire começa.
 - **Uma cabana estilo "Lagoa Azul"** perto do meio da ilha. Ela fica sobre palafitas, tem paredes de taquara e telhado de folhas de palmeira. Tem também varanda com rede e, dentro, cama de bambu, mesa de toco e cocos.
-- **Um farol listrado de vermelho e branco** na beira da praia, à esquerda de quem olha o mar no começo. Dentro, uma escada caracol sobe três andares colada na parede, com janelinhas, corrimão, luminárias e barris e caixotes guardados embaixo dos degraus. Lá em cima fica a sala da lanterna, com a lente girando, e uma porta para a varanda circular com guarda-corpo, onde dá para andar em volta e ver a ilha toda. Quando o sol se põe, o farol acende os fachos e eles giram sobre o mar.
+- **Um farol listrado de vermelho e branco** na beira da praia, à esquerda de quem olha o mar no começo. Dentro, uma escada caracol sobe três andares colada na parede, com janelinhas, corrimão, luminárias e barris e caixotes guardados embaixo dos degraus. Lá em cima fica a sala da lanterna, com a lente girando, e uma porta para a varanda circular com guarda-corpo, onde dá para andar em volta e ver a ilha toda. Pulando de frente para o guarda-corpo, a Claire passa por cima dele e despenca lá de cima até a areia. Quando o sol se põe, o farol acende os fachos e eles giram sobre o mar.
 - **20 conchas para coletar**, marcadas por fachos de luz. Cada uma toca um sininho.
 - **O mar** com ondas, maré, espuma e mergulho. Embaixo d'água há corais, algas e cardumes de peixes coloridos.
 - **Tubarões mansos** de 7 espécies, que só estão passeando.
@@ -43,7 +43,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 | **W A S D** | andar / nadar |
 | **Mouse** | olhar em volta |
 | **Shift** | correr / nadar mais rápido |
-| **Espaço** | pular (na água: subir) |
+| **Espaço** | pular (na água: subir; de frente para a grade da varanda do farol: pula por cima dela) |
 | **Ctrl** | mergulhar |
 | **Roda do mouse** | aproximar ou afastar a câmera |
 | **Esc** | pausar (menu com Continuar, Opções, Sobre e Sair) |

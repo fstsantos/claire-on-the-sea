@@ -26,6 +26,11 @@ const SWIM_FLOAT := 0.72
 ## Tolerâncias do pulo: logo após sair do chão e pouco antes de tocar nele.
 @export var coyote_time := 0.12
 @export var jump_buffer := 0.12
+## Pulo por cima de grade (corpos do grupo "pulavel", como a da varanda do farol):
+## até que distância da grade ele vale, a sobra de altura e a velocidade para a frente.
+@export var vault_reach := 0.6
+@export var vault_clearance := 0.4
+@export var vault_speed := 4.5
 
 @onready var model: Node3D = $Model
 @onready var camera_rig: Node3D = $CameraRig
@@ -44,6 +49,8 @@ var jump_mult := 1.0
 
 var _air_time := 0.0
 var _jump_wanted := 0.0
+var _vault_time := 0.0
+var _vault_dir := Vector3.ZERO
 
 
 func _physics_process(delta: float) -> void:
@@ -92,10 +99,40 @@ func _held(action: String) -> bool:
 	return not controls_locked and Input.is_action_pressed(action)
 
 
+## Altura (acima dos pés) do topo da grade pulável logo à frente dela, ou -1 se
+## não houver. "À frente" é para onde ela anda ou, parada, para onde olha.
+func _vault_height(direction: Vector3) -> float:
+	var dir := Vector3(direction.x, 0.0, direction.z)
+	if dir.length_squared() < 0.01:
+		dir = -model.global_basis.z
+		dir.y = 0.0
+	if dir.length_squared() < 0.001:
+		return -1.0
+	dir = dir.normalized()
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3.UP * 0.6
+	var ray := PhysicsRayQueryParameters3D.create(from, from + dir * (0.28 + vault_reach), collision_mask, [get_rid()])
+	var hit := space.intersect_ray(ray)
+	if hit.is_empty() or not (hit.collider as Node).is_in_group("pulavel"):
+		return -1.0
+	# o topo: um raio de cima para baixo no meio da grade
+	var mid: Vector3 = hit.position + dir * 0.06
+	ray = PhysicsRayQueryParameters3D.create(Vector3(mid.x, global_position.y + 2.5, mid.z), Vector3(mid.x, global_position.y, mid.z), collision_mask, [get_rid()])
+	var top := space.intersect_ray(ray)
+	if top.is_empty():
+		return -1.0
+	var h: float = top.position.y - global_position.y
+	if h > 1.8:
+		return -1.0
+	_vault_dir = dir
+	return h
+
+
 ## Modo de voo do console: sem gravidade; Espaço sobe e Ctrl desce.
 func _fly(direction: Vector3) -> void:
 	swimming = false
 	underwater = false
+	_vault_time = 0.0
 	var speed := (32.0 if _held("sprint") else 14.0) * speed_mult
 	var lift := 0.0
 	if _held("jump"):
@@ -112,11 +149,25 @@ func _walk(delta: float, direction: Vector3, depth: float) -> void:
 	if not controls_locked and Input.is_action_just_pressed("jump"):
 		_jump_wanted = jump_buffer
 
+	# Passando por cima da grade: sobe sem depender de segurar o Espaço e segue
+	# para a frente (encostada na grade, ela desliza nela até ficar mais alta).
+	if _vault_time > 0.0:
+		_vault_time -= delta
+		velocity.y -= rise_gravity * delta
+		velocity.x = _vault_dir.x * vault_speed
+		velocity.z = _vault_dir.z * vault_speed
+		return
+
 	if not is_on_floor():
 		var rising := velocity.y > 0.0 and _held("jump")
 		velocity.y -= (rise_gravity if rising else fall_gravity) * delta
 	if _jump_wanted > 0.0 and _air_time <= coyote_time and velocity.y <= 0.1 and depth < 0.6:
-		velocity.y = jump_velocity * jump_mult
+		var rail := _vault_height(direction)
+		if rail > 0.0:
+			velocity.y = sqrt(2.0 * rise_gravity * (rail + vault_clearance))
+			_vault_time = 0.5
+		else:
+			velocity.y = jump_velocity * jump_mult
 		_jump_wanted = 0.0
 		_air_time = coyote_time + 1.0
 
@@ -129,6 +180,7 @@ func _walk(delta: float, direction: Vector3, depth: float) -> void:
 
 
 func _swim(delta: float, direction: Vector3, surface: float) -> void:
+	_vault_time = 0.0
 	var speed := (swim_sprint_speed if _held("sprint") else swim_speed) * speed_mult
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z).move_toward(direction * speed, 16.0 * delta)
 	velocity.x = horizontal.x

@@ -618,14 +618,23 @@ func _build_gallery() -> void:
 		var n := (_rad(a) * 1.0 + Vector3.DOWN * (r1 - r0)).normalized()
 		_flat(st, bot_in - t, bot_in + t, top_out + t, top_out - t, n, white)
 	_add_mesh(st, _wall_mat)
-	# Guarda-corpo de ferro em volta.
+	# Guarda-corpo de ferro em volta. A colisão fica num corpo à parte, do grupo
+	# "pulavel", com a altura do corrimão: andando ou no pulo comum ela bate nele,
+	# mas pulando de frente para ele ela passa por cima (player._vault_height).
+	var grade := StaticBody3D.new()
+	grade.name = "GradeVaranda"
+	grade.collision_layer = 2
+	grade.collision_mask = 0
+	grade.add_to_group("pulavel")
+	add_child(grade)
 	var rr := GALLERY_R - 0.1
 	var posts := 36
+	var top := 1.2
 	for i in posts:
 		var a := TAU * i / posts
 		_tube([_p(a, rr, TOP_Y), _p(a, rr, TOP_Y + 1.15)], 0.035)
-		_box_col(_rails, Vector3(2.0 * rr * tan(PI / posts) + 0.06, 1.5, 0.12),
-				Transform3D(_facing(a + PI / posts), _p(a + PI / posts, rr, TOP_Y + 0.75)))
+		_box_col(grade, Vector3(2.0 * rr * tan(PI / posts) + 0.06, top, 0.12),
+				Transform3D(_facing(a + PI / posts), _p(a + PI / posts, rr, TOP_Y + top * 0.5)))
 	for h in [0.35, 0.75]:
 		_ring(rr, TOP_Y + h, 0.016, _iron_mat)
 	_ring(rr, TOP_Y + 1.15, 0.04, _iron_mat)
@@ -672,6 +681,19 @@ func _build_lantern() -> void:
 	dome.mesh = sm
 	dome.position = Vector3(0.0, roof_y + 0.24, 0.0)
 	add_child(dome)
+	# Colisão do telhado: a câmera para nele em vez de entrar na cúpula (a tela
+	# ficava preta quando a Claire pulava na varanda com a câmera na lanterna).
+	var cornice := CylinderShape3D.new()
+	cornice.radius = 3.65
+	cornice.height = 0.25
+	var col := CollisionShape3D.new()
+	col.shape = cornice
+	col.position = Vector3(0.0, roof_y + 0.12, 0.0)
+	add_child(col)
+	col = CollisionShape3D.new()
+	col.shape = sm.create_convex_shape()
+	col.position = dome.position
+	add_child(col)
 	Props.cylinder(self, 0.3, 0.4, 0.55, Vector3(0.0, roof_y + 1.95, 0.0), _copper_mat)
 	var ball := MeshInstance3D.new()
 	var bs := SphereMesh.new()
