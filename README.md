@@ -13,7 +13,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 ## O que tem no jogo
 
 - **Abertura**: a tela clareia do preto às 6h da manhã, com a Claire na praia olhando o farol e o sol nascendo no mar. No meio da tela aparece a frase "Uma nova aventura começa aqui..." e toca uma musiquinha misteriosa (acordes em ré menor e uma caixinha de música, tudo gerado por código). Dá para jogar desde o primeiro segundo.
-- **Menu de pausa** no Esc (Continuar, Opções, Sobre, Sair). Nas Opções dá para mudar volume, sensibilidade do mouse, inverter o mouse e tela cheia, e elas ficam salvas.
+- **Menu de pausa** no Esc (Continuar, Opções, Sobre, Sair). Os botões são tábuas de madeira velha, cada uma diferente (veios, nó, rachadura, pregos enferrujados com escorrido de ferrugem, manchas de sal, riscos e ponta lascada). Um "X" vermelho de mapa do tesouro, com a trilha tracejada, fica à esquerda da opção escolhida, e essa tábua acende com a borda dourada. Nas Opções dá para mudar volume, sensibilidade do mouse, inverter o mouse e tela cheia, e elas ficam salvas.
 - **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos (alguns com flores de hibisco), além de uma ilhota pequena ali perto.
 - **Um píer de madeira** entrando no mar e um guarda-sol na praia onde a Claire começa.
 - **Uma cabana estilo "Lagoa Azul"** perto do meio da ilha. Ela fica sobre palafitas, tem paredes de taquara e telhado de folhas de palmeira. Tem também varanda com rede e, dentro, cama de bambu, mesa de toco e cocos.

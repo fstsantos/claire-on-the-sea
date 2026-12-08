@@ -2,9 +2,15 @@ extends CanvasLayer
 ## Menu de pausa (Esc): Continuar, Opções, Sobre, Sair.
 ## Com o menu aberto o jogo fica parado; Esc de novo volta ao jogo.
 ## As opções ficam salvas por settings.gd.
+## Os botões são tábuas de madeira velha (ui/plank.gdshader) e um "X" de mapa do
+## tesouro (ui/treasure_marker.gdshader) fica à esquerda da opção escolhida.
 
 const Settings := preload("res://ui/settings.gd")
 const Icon := preload("res://icon.png")
+const PlankShader := preload("res://ui/plank.gdshader")
+const MarkerShader := preload("res://ui/treasure_marker.gdshader")
+const PLANK_MARGIN := 6.0
+const CREAM := Color(1.0, 0.95, 0.84)
 
 const GOLD := Color(1.0, 0.86, 0.45)
 const MAGENTA := Color(0.82, 0.16, 0.52)
@@ -17,6 +23,10 @@ var _main_buttons: VBoxContainer
 var _options: Control
 var _about: Control
 var _font: SystemFont
+var _planks: Array[Dictionary] = []
+var _marker: ColorRect
+var _marker_pos := Vector2.ZERO
+var _time := 0.0
 
 
 func _ready() -> void:
@@ -55,6 +65,7 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_show_page(_main_buttons)
 	_menu.visible = true
+	_marker.visible = false
 
 
 func close() -> void:
@@ -117,18 +128,43 @@ func _button(text: String, action: Callable) -> Button:
 	b.custom_minimum_size = Vector2(360, 66)
 	b.add_theme_font_override("font", _font)
 	b.add_theme_font_size_override("font_size", 30)
-	b.add_theme_color_override("font_color", Color(1, 1, 1))
-	b.add_theme_color_override("font_hover_color", Color(1, 1, 1))
-	b.add_theme_color_override("font_focus_color", Color(1, 1, 1))
+	for state in ["font_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(state, CREAM)
 	b.add_theme_color_override("font_pressed_color", GOLD)
-	b.add_theme_stylebox_override("normal", _style(Color(0.03, 0.15, 0.22, 0.78), Color(1, 0.86, 0.45, 0.35)))
-	var hot := _style(Color(MAGENTA, 0.92), GOLD)
-	b.add_theme_stylebox_override("hover", hot)
-	b.add_theme_stylebox_override("focus", hot)
-	b.add_theme_stylebox_override("pressed", _style(Color(0.6, 0.1, 0.38, 0.95), GOLD))
+	b.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0.04))
+	b.add_theme_constant_override("outline_size", 9)
+	var empty := StyleBoxEmpty.new()
+	empty.content_margin_left = 24
+	empty.content_margin_right = 24
+	empty.content_margin_top = 10
+	empty.content_margin_bottom = 10
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(state, empty)
+	_plank(b)
 	b.pressed.connect(action)
 	b.mouse_entered.connect(b.grab_focus)
 	return b
+
+
+## Tábua de madeira velha desenhada atrás do texto do botão; cada uma sai diferente.
+func _plank(b: Button) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = PlankShader
+	mat.set_shader_parameter("seed", float(_planks.size()) * 1.37 + 0.31)
+	mat.set_shader_parameter("margin", PLANK_MARGIN)
+	var r := ColorRect.new()
+	r.name = "Tabua"
+	r.material = mat
+	r.show_behind_parent = true
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.offset_left = -PLANK_MARGIN
+	r.offset_top = -PLANK_MARGIN
+	r.offset_right = PLANK_MARGIN
+	r.offset_bottom = PLANK_MARGIN
+	r.resized.connect(func() -> void: mat.set_shader_parameter("rect_size", r.size))
+	b.add_child(r)
+	_planks.append({"button": b, "mat": mat, "hot": 0.0, "press": 0.0, "paint": 0.0})
 
 
 func _panel() -> PanelContainer:
@@ -192,6 +228,17 @@ func _build_menu() -> void:
 	_about = _build_about()
 	_about.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(_about)
+
+	# o X do mapa do tesouro, por cima de tudo, à esquerda da opção escolhida
+	_marker = ColorRect.new()
+	_marker.name = "MarcadorTesouro"
+	var mm := ShaderMaterial.new()
+	mm.shader = MarkerShader
+	_marker.material = mm
+	_marker.size = Vector2(106, 68)
+	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_marker.visible = false
+	_menu.add_child(_marker)
 	_show_page(_main_buttons)
 
 
@@ -236,7 +283,6 @@ func _check(value: bool, on_change: Callable) -> Button:
 	b.custom_minimum_size = Vector2(190, 50)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.add_theme_font_size_override("font_size", 22)
-	b.add_theme_stylebox_override("pressed", _style(Color(0.1, 0.5, 0.45, 0.95), GOLD))
 	b.text = "Ligado" if value else "Desligado"
 	b.toggled.connect(func(on: bool) -> void:
 		b.text = "Ligado" if on else "Desligado"
@@ -306,7 +352,56 @@ Feito com Godot Engine 4.7"""
 func _show_page(page: Control) -> void:
 	for p in [_main_buttons, _options, _about]:
 		p.visible = p == page
+	if _marker:
+		_marker.visible = false
 	_focus_first(page)
+
+
+# --- tábuas e marcador (rodam com o jogo parado) ---
+
+func _process(delta: float) -> void:
+	if not _menu.visible:
+		return
+	_time += delta
+	var k := 1.0 - exp(-delta * 12.0)
+	for pl in _planks:
+		var b: Button = pl.button
+		if not b.is_visible_in_tree():
+			continue
+		var mode := b.get_draw_mode()
+		var hovered := mode == BaseButton.DRAW_HOVER or mode == BaseButton.DRAW_HOVER_PRESSED
+		var held := mode == BaseButton.DRAW_PRESSED or mode == BaseButton.DRAW_HOVER_PRESSED
+		var target := {
+			"hot": 1.0 if b.has_focus() or hovered else 0.0,
+			"press": 1.0 if held and not b.toggle_mode else 0.0,
+			"paint": 1.0 if b.toggle_mode and b.button_pressed else 0.0,
+		}
+		for key in target:
+			var v := lerpf(pl[key], target[key], k)
+			if absf(v - float(pl[key])) > 0.0001:
+				pl[key] = v
+				(pl.mat as ShaderMaterial).set_shader_parameter(key, v)
+	_update_marker(delta)
+
+
+## O X fica à esquerda da opção escolhida (nas Opções, à esquerda do nome da
+## linha) e desliza até a próxima quando a escolha muda.
+func _update_marker(delta: float) -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if f == null or not _menu.is_ancestor_of(f) or not f.is_visible_in_tree():
+		_marker.visible = false
+		return
+	var anchor: Control = f
+	var parent := f.get_parent()
+	if parent is GridContainer and f.get_index() > 0:
+		anchor = parent.get_child(f.get_index() - 1) as Control
+	var r := anchor.get_global_rect()
+	var target := Vector2(r.position.x - _marker.size.x - 8.0, r.get_center().y - _marker.size.y * 0.5)
+	if not _marker.visible:
+		_marker_pos = target
+		_marker.visible = true
+	_marker_pos = _marker_pos.lerp(target, 1.0 - exp(-delta * 14.0))
+	_marker.global_position = _marker_pos + Vector2(3.0 * sin(_time * 5.0), 0.0)
 
 
 func _focus_first(page: Control) -> void:
