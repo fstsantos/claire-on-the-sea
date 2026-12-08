@@ -392,8 +392,14 @@ func _build_plinth() -> void:
 	var bottom := _low - 1.2
 	var h := -bottom
 	(Props.cylinder(self, PLINTH_R, PLINTH_R + 0.3, h, Vector3(0.0, bottom * 0.5, 0.0), _stone_mat).mesh as CylinderMesh).radial_segments = 36
-	# Rodapé de pedra mais escura onde a torre encosta no pedestal.
-	(Props.cylinder(self, R_OUT_BASE + 0.12, R_OUT_BASE + 0.18, 0.35, Vector3(0.0, 0.17, 0.0), _stone_mat).mesh as CylinderMesh).radial_segments = 36
+	# Rodapé de pedra onde a torre encosta no pedestal: só um anel do lado de fora,
+	# aberto na porta (um cilindro cheio tampava o chão de dentro e escondia os pés).
+	# As pontas recuam um pouco do batente para não ficarem no mesmo plano dele.
+	var da := TAU / SEGS
+	var gap := 0.004
+	var st := _begin()
+	_slab(st, R_OUT_BASE - 0.05, R_OUT_BASE + 0.15, (DOOR_SEGS[-1] + 1) * da + gap, DOOR_SEGS[0] * da + TAU - gap, 0.35, 0.4, Color.WHITE)
+	_add_mesh(st, _stone_mat)
 	var shape := CylinderShape3D.new()
 	shape.radius = PLINTH_R
 	shape.height = h
@@ -475,7 +481,8 @@ func _build_wall() -> void:
 			# Vão: as faces de dentro do vão só onde ele encosta na parede.
 			if j + 1 >= ROWS or not open.has(Vector2i(i, j + 1)):
 				_flat(st, _p(a0, R_IN, y1), _p(a1, R_IN, y1), _p(a1, o1, y1), _p(a0, o1, y1), Vector3.DOWN, plaster)
-			if j == 0 or not open.has(Vector2i(i, j - 1)):
+			# (na porta, j = 0, o chão é o topo do pedestal: uma face aqui pisca com ele)
+			if j > 0 and not open.has(Vector2i(i, j - 1)):
 				_flat(st, _p(a0, R_IN, y0), _p(a1, R_IN, y0), _p(a1, o0, y0), _p(a0, o0, y0), Vector3.UP, plaster)
 			if not open.has(Vector2i((i - 1 + SEGS) % SEGS, j)):
 				_flat(st, _p(a0, R_IN, y0), _p(a0, o0, y0), _p(a0, o1, y1), _p(a0, R_IN, y1), _tan(a0), plaster)
