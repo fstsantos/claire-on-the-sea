@@ -225,7 +225,7 @@ func _reg(names: Array, fn: Callable, usage: String, about: String) -> void:
 func _register() -> void:
 	_reg(["ajuda", "help", "?"], _cmd_help, "/ajuda", "lista os comandos")
 	_reg(["status"], _cmd_status, "/status [mundo|claire|conchas|tubaroes|passaros|peixes|cenario]", "detalhe de todas as entidades do mundo")
-	_reg(["tp"], _cmd_tp, "/tp <x> <z> | <x> <y> <z> | concha [n] | tubarao [espécie] | passaro [espécie] | inicio | pier | ilhota | centro | casa | farol | varanda", "teleporta a Claire")
+	_reg(["tp"], _cmd_tp, "/tp <x> <z> | <x> <y> <z> | concha [n] | tubarao [espécie] | passaro [espécie] | inicio | pier | ilhota | centro | casa | farol | cabine | paiol | varanda", "teleporta a Claire")
 	_reg(["criar", "spawn"], _cmd_spawn, "/criar tubarao <espécie> [n] | passaro <espécie> [n] | concha [n] | cardume [n]", "cria entidades perto da Claire")
 	_reg(["remover", "remove"], _cmd_remove, "/remover tubaroes [espécie] | passaros [espécie] | conchas | peixes | tudo", "tira entidades do mundo")
 	_reg(["coletar"], _cmd_collect, "/coletar [n | todas]", "coleta a concha mais próxima, a de número n ou todas")

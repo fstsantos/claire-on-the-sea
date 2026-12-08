@@ -11,6 +11,7 @@ extends StaticBody3D
 ## Claire enxerga mas a câmera atravessa.
 
 const Props := preload("res://world/props.gd")
+const Interior := preload("res://world/lighthouse_interior.gd")
 
 const SEGS := 36                 # gomos da parede (10° cada)
 const ROWS := 29                 # fileiras da parede
@@ -44,6 +45,8 @@ const DOOR_ROWS := 5
 
 ## Sol do mundo: à noite a luz do farol acende e os fachos aparecem.
 var sun: DirectionalLight3D
+## Os móveis e coisas de pirata de dentro (lighthouse_interior.gd).
+var interior: StaticBody3D
 
 var _terrain
 var _yaw := 0.0
@@ -70,7 +73,6 @@ var _brass_mat: StandardMaterial3D
 var _lens_mat: StandardMaterial3D
 var _bulb_mat: StandardMaterial3D
 var _rug_mat: StandardMaterial3D
-var _barrel_mat: StandardMaterial3D
 
 
 ## Monta o farol em (x, z). yaw gira a torre; a porta de baixo fica em -Z local.
@@ -129,6 +131,11 @@ func rail_points(count: int) -> Array:
 	for i in count:
 		out.append(_to_world(_p(TAU * (i + 0.5) / count, GALLERY_R - 0.1, TOP_Y + 1.19)))
 	return out
+
+
+## Ponto no piso do andar k (0 = térreo), no ângulo deg e raio r, no mundo.
+func floor_point(k: int, deg: float, r: float) -> Vector3:
+	return _to_world(_p(deg_to_rad(deg), r, k * FLOOR_H))
 
 
 ## Altura do topo (ponta do para-raios) acima do chão, para o /status.
@@ -383,7 +390,6 @@ func _make_materials() -> void:
 	_bulb_mat.emission = Color(1.0, 0.88, 0.6)
 	_bulb_mat.emission_energy_multiplier = 2.5
 	_rug_mat = Props.rough_material(Color(0.52, 0.16, 0.12), Vector3(4.0, 4.0, 4.0), 0.6)
-	_barrel_mat = Props.rough_material(Color(0.42, 0.3, 0.2), Vector3(1.0, 5.0, 1.0), 1.4)
 
 
 # --- partes ---
@@ -797,7 +803,8 @@ void fragment() {
 	add_child(col)
 
 
-## Luminárias, tapetes e coisas de faroleiro guardadas embaixo da escada.
+## Luminárias e tapetes de cada andar; o resto (o esconderijo pirata) vem de
+## lighthouse_interior.gd.
 func _build_interior() -> void:
 	for k in FLIGHTS:
 		var y := k * FLOOR_H
@@ -819,43 +826,7 @@ func _build_interior() -> void:
 		add_child(light)
 		var rug := Props.cylinder(self, 1.25, 1.25, 0.02, Vector3(0.0, y + 0.012, 0.0), _rug_mat)
 		(rug.mesh as CylinderMesh).radial_segments = 32
-	_barrel(110.0, 0.0)
-	_barrel(133.0, 0.0)
-	_crate(157.0, 0.0, 0.7)
-	_crate(118.0, FLOOR_H, 0.75)
-	_crate(150.0, FLOOR_H, 0.6)
-	_barrel(128.0, FLOOR_H * 2.0)
-	_crate(155.0, FLOOR_H * 2.0, 0.65)
-
-
-func _barrel(deg: float, y: float) -> void:
-	var a := deg_to_rad(deg)
-	var p := _p(a, 2.45, y)
-	Props.cylinder(self, 0.28, 0.28, 0.85, p + Vector3(0.0, 0.425, 0.0), _barrel_mat)
-	Props.cylinder(self, 0.31, 0.31, 0.45, p + Vector3(0.0, 0.425, 0.0), _barrel_mat)
-	for h in [0.12, 0.42, 0.72]:
-		var tm := TorusMesh.new()
-		var rr := 0.3 if h == 0.42 else 0.285
-		tm.inner_radius = rr
-		tm.outer_radius = rr + 0.03
-		tm.rings = 20
-		tm.ring_segments = 4
-		tm.material = _iron_mat
-		var ring := MeshInstance3D.new()
-		ring.mesh = tm
-		ring.position = p + Vector3(0.0, h, 0.0)
-		add_child(ring)
-	var shape := CylinderShape3D.new()
-	shape.radius = 0.32
-	shape.height = 0.85
-	var col := CollisionShape3D.new()
-	col.shape = shape
-	col.position = p + Vector3(0.0, 0.425, 0.0)
-	add_child(col)
-
-
-func _crate(deg: float, y: float, size: float) -> void:
-	var a := deg_to_rad(deg)
-	var mi := _box_at(Vector3(size, size, size), a, 2.4, y + size * 0.5, _plank_mat)
-	mi.rotate_object_local(Vector3.UP, 0.3)
-	_box_col(self, Vector3(size, size, size), mi.transform)
+	interior = Interior.new()
+	interior.name = "Interior"
+	add_child(interior)
+	interior.build(self)

@@ -162,6 +162,7 @@ func _ready() -> void:
 	player.splashed.connect(_on_splash)
 
 	mermaid.player = player
+	lighthouse.interior.player = player
 	mermaid.found.connect(_on_mermaid_found)
 
 	console = Console.new()
@@ -393,7 +394,10 @@ func _build_lighthouse() -> void:
 	var door: Vector3 = lighthouse.entrance()
 	places["farol"] = door
 	places["varanda"] = lighthouse.gallery_point()
+	places["cabine"] = lighthouse.floor_point(1, 330.0, 1.2)
+	places["paiol"] = lighthouse.floor_point(2, 20.0, 1.0)
 	counts["Farol"] = 1
+	counts["Papagaio do farol"] = 1
 	var base := Vector3(x, lighthouse.position.y, z)
 	_bird_obstacles.append([base, 5.5, lighthouse.height() + 1.0])
 	for p in lighthouse.rail_points(12):
