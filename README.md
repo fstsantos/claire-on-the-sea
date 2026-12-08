@@ -16,6 +16,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 - **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos, além de uma ilhota pequena ali perto.
 - **Um píer de madeira** entrando no mar e um guarda-sol na praia onde a Claire começa.
 - **Uma cabana estilo "Lagoa Azul"** perto do meio da ilha. Ela fica sobre palafitas, tem paredes de taquara e telhado de folhas de palmeira. Tem também varanda com rede e, dentro, cama de bambu, mesa de toco e cocos.
+- **Um farol listrado de vermelho e branco** na beira da praia, à esquerda de quem olha o mar no começo. Dentro, uma escada caracol sobe três andares colada na parede, com janelinhas, corrimão, luminárias e barris e caixotes guardados embaixo dos degraus. Lá em cima fica a sala da lanterna, com a lente girando, e uma porta para a varanda circular com guarda-corpo, onde dá para andar em volta e ver a ilha toda. Com o sol baixo (`/sol -5`), o farol acende os fachos.
 - **20 conchas para coletar**, marcadas por fachos de luz. Cada uma toca um sininho.
 - **O mar** com ondas, maré, espuma e mergulho. Embaixo d'água há corais, algas e cardumes de peixes coloridos.
 - **Tubarões mansos** de 7 espécies, que só estão passeando.
@@ -46,7 +47,7 @@ Aperte **'** para abrir o console e digite os comandos com ou sem a barra (`/aju
 |---|---|
 | `/ajuda` | lista os comandos |
 | `/status [mundo\|claire\|conchas\|tubaroes\|bichos\|cenario]` | mostra detalhes do mundo |
-| `/tp inicio \| pier \| ilhota \| centro \| casa` | leva a Claire para um lugar |
+| `/tp inicio \| pier \| ilhota \| centro \| casa \| farol \| varanda` | leva a Claire para um lugar |
 | `/tp <x> <z>` ou `/tp concha [n]` ou `/tp tubarao [espécie]` | leva a Claire para uma posição, concha ou tubarão |
 | `/criar tubarao <espécie> [n] \| concha [n] \| gaivota [n] \| cardume [n]` | cria coisas perto da Claire |
 | `/remover tubaroes \| conchas \| gaivotas \| peixes \| tudo` | tira coisas do mundo |
@@ -113,6 +114,7 @@ world/      a ilha, o mar, o céu, os bichos, as casas e os sons
   terrain.gd        o formato da ilha e do fundo do mar
   props.gd          palmeiras, pedras, píer, guarda-sol...
   hut.gd            a cabana "Lagoa Azul"
+  lighthouse.gd     o farol (escada caracol, lanterna e varanda)
   sharks.gd         os tubarões
   wildlife.gd       gaivotas e cardumes
   shell.gd          as conchas

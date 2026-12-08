@@ -9,6 +9,7 @@ const Wildlife := preload("res://world/wildlife.gd")
 const Sharks := preload("res://world/sharks.gd")
 const Hut := preload("res://world/hut.gd")
 const MermaidHouse := preload("res://world/mermaid_house.gd")
+const Lighthouse := preload("res://world/lighthouse.gd")
 const AudioGen := preload("res://world/audio_gen.gd")
 const Hud := preload("res://ui/hud.gd")
 const Console := preload("res://ui/console.gd")
@@ -34,6 +35,7 @@ var wildlife: Node3D
 var sun: DirectionalLight3D
 var console: CanvasLayer
 var mermaid: Node3D
+var lighthouse: StaticBody3D
 ## Contagem do cenário fixo (palmeiras, pedras...), mostrada no /status.
 var counts := {}
 ## Lugares com nome para o /tp.
@@ -86,6 +88,7 @@ func _ready() -> void:
 	}
 	counts["Píer"] = 1
 	_build_hut()
+	_build_lighthouse()
 	_build_mermaid_house(pier_start)
 	counts["Guarda-sol"] = 1
 	_build_umbrella(spawn)
@@ -110,6 +113,8 @@ func _ready() -> void:
 	player.position = spawn + Vector3(0, 0.1, 0)
 	player.spawn_point = player.position
 	add_child(player)
+	# camada 2: guarda-corpos e vidros do farol (a Claire bate neles, a câmera atravessa)
+	player.collision_mask |= 2
 	player.get_node("CameraRig").rotation.y = PI
 	player.get_node("Model").rotation.y = PI
 	player.splashed.connect(_on_splash)
@@ -277,6 +282,30 @@ func _build_hut() -> void:
 	counts["Cabana"] = 1
 	_clear_zones.append(Vector3(x, z + 0.8, 6.8))
 	_clear_zones.append(Vector3(door.x, door.z - 1.5, 3.0))
+
+
+## Farol na beira da praia, à esquerda de quem olha o mar a partir do início,
+## com a porta virada para o meio da ilha.
+func _build_lighthouse() -> void:
+	var angle := -0.68
+	var dir := Vector2(sin(angle), cos(angle))
+	var r := 140.0
+	while r > 0.0 and terrain.shore_distance(dir.x * r, dir.y * r) > -12.0:
+		r -= 0.25
+	var x := dir.x * r
+	var z := dir.y * r
+	lighthouse = Lighthouse.new()
+	lighthouse.name = "Farol"
+	lighthouse.sun = sun
+	lighthouse.build(terrain, x, z, atan2(x, z))
+	add_child(lighthouse)
+	var door: Vector3 = lighthouse.entrance()
+	places["farol"] = door
+	places["varanda"] = lighthouse.gallery_point()
+	counts["Farol"] = 1
+	_clear_zones.append(Vector3(x, z, 7.5))
+	_clear_zones.append(Vector3(door.x, door.z, 3.5))
+	_used.append(Vector3(x, 0.0, z))
 
 
 ## Mansão da sereia: bem longe da ilha (245–285 m do centro), no fundo do mar, num lugar diferente a cada partida.
