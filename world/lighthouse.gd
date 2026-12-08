@@ -136,7 +136,7 @@ func _process(delta: float) -> void:
 	if sun:
 		day = clampf(sun.light_energy / 1.7, 0.0, 1.0)
 	var night := 1.0 - smoothstep(0.2, 0.7, day)
-	_beam_mat.set_shader_parameter("strength", night * 0.9)
+	_beam_mat.set_shader_parameter("strength", night * 0.65)
 	for b in _beams:
 		b.visible = night > 0.02
 	_lamp_light.light_energy = lerpf(0.5, 3.0, night)
@@ -723,7 +723,8 @@ void vertex() {
 void fragment() {
 	float edge = pow(abs(dot(NORMAL, VIEW)), 1.5);
 	ALBEDO = vec3(1.0, 0.9, 0.65);
-	ALPHA = clamp(strength * pow(1.0 - along, 2.0) * edge, 0.0, 1.0);
+	// some perto da lente, para não ofuscar quem está na sala da lanterna ou na varanda
+	ALPHA = clamp(strength * pow(1.0 - along, 2.0) * edge * smoothstep(0.03, 0.12, along), 0.0, 1.0);
 }
 """
 	_beam_mat = ShaderMaterial.new()

@@ -33,6 +33,13 @@ var env: Environment
 var sharks: Node3D
 var wildlife: Node3D
 var sun: DirectionalLight3D
+## Luz fraca e azulada da lua, acesa só quando o sol se põe.
+var moon: DirectionalLight3D
+var sky_mat: ShaderMaterial
+## 1 de dia, 0 de noite (mesma conta do céu, pela altura do sol).
+var daylight := 1.0
+## Força do pôr do sol (0 com o sol alto ou bem abaixo do horizonte).
+var dusk := 0.0
 var console: CanvasLayer
 var mermaid: Node3D
 var lighthouse: StaticBody3D
@@ -146,7 +153,7 @@ func ground_height(pos: Vector3) -> float:
 # --- construção ---
 
 func _build_sky() -> void:
-	var sky_mat := ShaderMaterial.new()
+	sky_mat = ShaderMaterial.new()
 	sky_mat.shader = SkyShader
 	sky_mat.set_shader_parameter("noise_a", Props.noise_texture(0.004, false, 31, 6.0, 5, true))
 	sky_mat.set_shader_parameter("noise_b", Props.noise_texture(0.007, false, 77, 6.0, 5, true))
@@ -188,17 +195,30 @@ func _build_sky() -> void:
 	sun.directional_shadow_max_distance = 170.0
 	add_child(sun)
 
+	moon = DirectionalLight3D.new()
+	moon.name = "Moon"
+	moon.light_color = Color(0.62, 0.7, 0.95)
+	moon.shadow_enabled = true
+	moon.shadow_blur = 2.0
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	moon.directional_shadow_max_distance = 120.0
+	moon.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	add_child(moon)
+	set_sun(27.0, -62.0)
+
 
 func _set_fog(underwater: bool) -> void:
 	env.fog_enabled = true
 	if underwater:
-		env.fog_light_color = Color(0.03, 0.26, 0.3)
+		env.fog_light_color = Color(0.03, 0.26, 0.3) * lerpf(0.12, 1.0, daylight)
 		env.fog_density = 0.075 * fog_scale
 		env.fog_aerial_perspective = 0.0
 		env.fog_sky_affect = 1.0
 		env.fog_sun_scatter = 0.0
 	else:
-		env.fog_light_color = Color(0.72, 0.74, 0.7)
+		# A bruma acompanha o céu: clara de dia, alaranjada no poente, quase preta à noite.
+		var haze := Color(0.72, 0.74, 0.7).lerp(Color(0.85, 0.55, 0.38), dusk * 0.6)
+		env.fog_light_color = Color(0.025, 0.035, 0.06).lerp(haze, daylight)
 		env.fog_density = 0.0014 * fog_scale
 		env.fog_aerial_perspective = 0.35
 		env.fog_sky_affect = 0.0
@@ -716,12 +736,29 @@ func remove_shells() -> int:
 	return left.size()
 
 
-## Sol: elevação acima do horizonte e direção, em graus. Perto do horizonte a luz cai.
+## Sol: elevação acima do horizonte e direção, em graus. Perto do horizonte a luz
+## cai e fica alaranjada; abaixo dele o céu escurece, aparecem estrelas e a lua
+## (do lado oposto ao sol) passa a iluminar a ilha de leve.
 func set_sun(elevation: float, direction: float) -> void:
 	sun.rotation_degrees = Vector3(-elevation, direction, 0.0)
 	var day := smoothstep(-4.0, 25.0, elevation)
+	var low := 1.0 - smoothstep(2.0, 20.0, elevation)
 	sun.light_energy = lerpf(0.0, 1.7, day)
-	env.ambient_light_energy = lerpf(0.12, 0.9, day)
+	sun.light_color = Color(1.0, 0.88, 0.7).lerp(Color(1.0, 0.52, 0.28), low)
+	sun.visible = sun.light_energy > 0.005
+	var y := sin(deg_to_rad(elevation))
+	daylight = smoothstep(-0.18, 0.25, y)
+	dusk = smoothstep(-0.16, -0.02, y) * (1.0 - smoothstep(0.03, 0.32, y))
+	# O ambiente vem do céu, que fica muito mais escuro à noite: compensa um pouco.
+	env.ambient_light_energy = lerpf(2.2, 0.9, daylight)
+	moon.rotation_degrees = Vector3(-38.0, direction + 180.0, 0.0)
+	moon.light_energy = 0.32 * (1.0 - smoothstep(-6.0, 6.0, elevation))
+	moon.visible = moon.light_energy > 0.005
+	# Para onde olhar para ver cada um: o contrário do sentido da luz (-Z).
+	sky_mat.set_shader_parameter("sun_dir", sun.basis.z)
+	sky_mat.set_shader_parameter("moon_dir", moon.basis.z)
+	if env.fog_enabled:
+		_set_fog(_was_underwater)
 
 
 func refresh_fog() -> void:

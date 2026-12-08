@@ -232,7 +232,7 @@ func _register() -> void:
 	_reg(["velocidade"], _cmd_speed, "/velocidade [claire|tubaroes] <mult>", "multiplica a velocidade (1 = normal)")
 	_reg(["pulo"], _cmd_jump, "/pulo <mult>", "multiplica a força do pulo (1 = normal)")
 	_reg(["voar"], _cmd_fly, "/voar", "liga/desliga o voo (Espaço sobe, Ctrl desce, Shift acelera)")
-	_reg(["sol"], _cmd_sun, "/sol <elevação> [direção]", "posição do sol em graus (27 e -62 = padrão; 0 = pôr do sol)")
+	_reg(["sol"], _cmd_sun, "/sol <elevação> [direção]", "posição do sol em graus (27 e -62 = padrão; 0 = pôr do sol; -10 = noite)")
 	_reg(["mare"], _cmd_tide, "/mare <metros>", "nível do mar (0.07 = padrão)")
 	_reg(["nevoa"], _cmd_fog, "/nevoa <mult>", "densidade da névoa (1 = padrão, 0 = sem)")
 	_reg(["tempo"], _cmd_time, "/tempo <escala>", "velocidade do jogo (1 = normal, 0.2 = câmera lenta)")

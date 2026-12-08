@@ -16,7 +16,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 - **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos, além de uma ilhota pequena ali perto.
 - **Um píer de madeira** entrando no mar e um guarda-sol na praia onde a Claire começa.
 - **Uma cabana estilo "Lagoa Azul"** perto do meio da ilha. Ela fica sobre palafitas, tem paredes de taquara e telhado de folhas de palmeira. Tem também varanda com rede e, dentro, cama de bambu, mesa de toco e cocos.
-- **Um farol listrado de vermelho e branco** na beira da praia, à esquerda de quem olha o mar no começo. Dentro, uma escada caracol sobe três andares colada na parede, com janelinhas, corrimão, luminárias e barris e caixotes guardados embaixo dos degraus. Lá em cima fica a sala da lanterna, com a lente girando, e uma porta para a varanda circular com guarda-corpo, onde dá para andar em volta e ver a ilha toda. Com o sol baixo (`/sol -5`), o farol acende os fachos.
+- **Um farol listrado de vermelho e branco** na beira da praia, à esquerda de quem olha o mar no começo. Dentro, uma escada caracol sobe três andares colada na parede, com janelinhas, corrimão, luminárias e barris e caixotes guardados embaixo dos degraus. Lá em cima fica a sala da lanterna, com a lente girando, e uma porta para a varanda circular com guarda-corpo, onde dá para andar em volta e ver a ilha toda. Quando o sol se põe, o farol acende os fachos e eles giram sobre o mar.
 - **20 conchas para coletar**, marcadas por fachos de luz. Cada uma toca um sininho.
 - **O mar** com ondas, maré, espuma e mergulho. Embaixo d'água há corais, algas e cardumes de peixes coloridos.
 - **Tubarões mansos** de 7 espécies, que só estão passeando.
@@ -55,7 +55,7 @@ Aperte **'** para abrir o console e digite os comandos com ou sem a barra (`/aju
 | `/velocidade [claire\|tubaroes] <mult>` | deixa mais rápido ou mais devagar |
 | `/pulo <mult>` | pulo mais alto |
 | `/voar` | liga ou desliga o voo |
-| `/sol <elevação> [direção]` | muda a posição do sol (0 = pôr do sol) |
+| `/sol <elevação> [direção]` | muda a posição do sol (27 = dia, 0 = pôr do sol, -10 = noite com estrelas, lua e o farol aceso) |
 | `/mare <metros>` | muda o nível do mar |
 | `/nevoa <mult>` | muda a névoa (0 = sem névoa) |
 | `/tempo <escala>` | câmera lenta ou acelerada |
