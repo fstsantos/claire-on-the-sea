@@ -233,6 +233,7 @@ func _register() -> void:
 	_reg(["pulo"], _cmd_jump, "/pulo <mult>", "multiplica a força do pulo (1 = normal)")
 	_reg(["voar"], _cmd_fly, "/voar", "liga/desliga o voo (Espaço sobe, Ctrl desce, Shift acelera)")
 	_reg(["sol"], _cmd_sun, "/sol <elevação> [direção]", "posição do sol em graus (27 e -62 = padrão; 0 = pôr do sol; -10 = noite)")
+	_reg(["hora", "relogio"], _cmd_clock, "/hora [hh:mm] | parar | continuar | dia <minutos>", "hora do jogo (um dia inteiro dura 60 min de verdade)")
 	_reg(["mare"], _cmd_tide, "/mare <metros>", "nível do mar (0.07 = padrão)")
 	_reg(["nevoa"], _cmd_fog, "/nevoa <mult>", "densidade da névoa (1 = padrão, 0 = sem)")
 	_reg(["tempo"], _cmd_time, "/tempo <escala>", "velocidade do jogo (1 = normal, 0.2 = câmera lenta)")
@@ -326,7 +327,9 @@ func _status_world() -> void:
 	_print("Mar: nível agora %.2f m (base %.2f, maré ±%.2f) · correnteza a partir de %d m do centro" % [
 		world.water_level(), world.tide_base, world.TIDE_RANGE, int(world.SEA_LIMIT)])
 	var rot: Vector3 = world.sun.rotation_degrees
-	_print("Sol: elevação %.0f° · direção %.0f° · luz %.2f · névoa %.2fx" % [-rot.x, rot.y, world.sun.light_energy, world.fog_scale])
+	_print("Hora %s (%s, dia de %s min) · sol: elevação %.0f° · direção %.0f° · luz %.2f · névoa %.2fx" % [
+		world.clock_text(), "relógio andando" if world.clock_running else "relógio parado", String.num(world.day_minutes, 1),
+		-rot.x, rot.y, world.sun.light_energy, world.fog_scale])
 	_print("Terreno: %d × %d m · ilha com raio ~%d m · ilhota em (%d, %d)" % [
 		int(Terrain.SIZE), int(Terrain.SIZE), int(Terrain.ISLAND_RADIUS), int(Terrain.ISLET_POS.x), int(Terrain.ISLET_POS.y)])
 
@@ -637,8 +640,41 @@ func _cmd_sun(a: Array[String]) -> void:
 	var direction: float = world.sun.rotation_degrees.y
 	if a.size() > 1 and a[1].is_valid_float():
 		direction = a[1].to_float()
+	world.clock_running = false
 	world.set_sun(elevation, direction)
-	_ok("Sol a %.0f° de elevação, direção %.0f°." % [elevation, direction])
+	_ok("Sol a %.0f° de elevação, direção %.0f°. Relógio parado (/hora continuar volta o dia)." % [elevation, direction])
+
+
+func _cmd_clock(a: Array[String]) -> void:
+	if a.is_empty():
+		_ok("São %s · um dia dura %s min · relógio %s." % [
+			world.clock_text(), String.num(world.day_minutes, 1), "andando" if world.clock_running else "parado"])
+		return
+	var arg := norm(a[0])
+	if arg == "parar" or arg == "pausar":
+		world.clock_running = false
+		_ok("Relógio parado às %s." % world.clock_text())
+	elif arg == "continuar" or arg == "andar":
+		world.clock_running = true
+		world.set_time(world.time_of_day)
+		_ok("Relógio andando de novo (%s)." % world.clock_text())
+	elif arg == "dia":
+		if a.size() < 2 or not a[1].is_valid_float() or a[1].to_float() <= 0.0:
+			_usage("hora")
+			return
+		world.day_minutes = clampf(a[1].to_float(), 1.0, 1440.0)
+		_ok("Agora um dia inteiro dura %s min." % String.num(world.day_minutes, 1))
+	else:
+		var parts := arg.replace("h", ":").split(":", false)
+		if parts.is_empty() or not parts[0].is_valid_int() or (parts.size() > 1 and not parts[1].is_valid_int()):
+			_usage("hora")
+			return
+		var hours := parts[0].to_int() + (parts[1].to_int() / 60.0 if parts.size() > 1 else 0.0)
+		if hours < 0.0 or hours >= 24.0:
+			_usage("hora")
+			return
+		world.set_time(hours)
+		_ok("Agora são %s." % world.clock_text())
 
 
 func _cmd_tide(a: Array[String]) -> void:

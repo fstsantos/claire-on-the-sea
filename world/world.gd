@@ -23,6 +23,11 @@ const GrassShader := preload("res://world/grass.gdshader")
 const SEA_LIMIT := 305.0
 const TIDE_BASE := 0.07
 const TIDE_RANGE := 0.07
+const START_HOUR := 7.5
+## Altura máxima do sol (ao meio-dia), em graus.
+const NOON_ELEVATION := 70.0
+## Direção do sol às 7h30 (a do começo do jogo); ela gira 15° por hora.
+const START_DIRECTION := -62.0
 
 var terrain: StaticBody3D
 var water: MeshInstance3D
@@ -40,6 +45,12 @@ var sky_mat: ShaderMaterial
 var daylight := 1.0
 ## Força do pôr do sol (0 com o sol alto ou bem abaixo do horizonte).
 var dusk := 0.0
+## Relógio do jogo, em horas (0–24). O jogo começa de manhã, às 7h30.
+var time_of_day := START_HOUR
+## Duração de um dia inteiro (24 h do jogo) em minutos de verdade.
+var day_minutes := 60.0
+## Falso quando o /sol ou o /hora parar congelam o sol.
+var clock_running := true
 var console: CanvasLayer
 var mermaid: Node3D
 var lighthouse: StaticBody3D
@@ -110,6 +121,7 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
+	hud.set_clock(clock_text())
 
 	_build_shells(pier_start)
 	hud.set_shells(0, shells_total)
@@ -204,7 +216,7 @@ func _build_sky() -> void:
 	moon.directional_shadow_max_distance = 120.0
 	moon.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(moon)
-	set_sun(27.0, -62.0)
+	_apply_clock()
 
 
 func _set_fog(underwater: bool) -> void:
@@ -761,6 +773,27 @@ func set_sun(elevation: float, direction: float) -> void:
 		_set_fog(_was_underwater)
 
 
+## Sol para a hora do relógio: nasce às 6h, sobe até NOON_ELEVATION ao meio-dia,
+## se põe às 18h e fica abaixo do horizonte a noite toda; a direção gira 15° por hora.
+func _apply_clock() -> void:
+	var elevation := NOON_ELEVATION * sin((time_of_day - 6.0) / 24.0 * TAU)
+	var direction := wrapf(START_DIRECTION + (time_of_day - START_HOUR) * 15.0, -180.0, 180.0)
+	set_sun(elevation, direction)
+	if hud:
+		hud.set_clock(clock_text())
+
+
+## Muda a hora do relógio (0–24) e põe o sol no lugar.
+func set_time(hours: float) -> void:
+	time_of_day = fposmod(hours, 24.0)
+	_apply_clock()
+
+
+func clock_text() -> String:
+	var minutes := int(time_of_day * 60.0) % (24 * 60)
+	return "%02d:%02d" % [minutes / 60, minutes % 60]
+
+
 func refresh_fog() -> void:
 	_set_fog(_was_underwater)
 
@@ -801,6 +834,9 @@ func _on_splash(strength: float) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	play_time += delta
+	if clock_running and day_minutes > 0.0:
+		time_of_day = fposmod(time_of_day + delta * 24.0 / (day_minutes * 60.0), 24.0)
+		_apply_clock()
 	water.position.y = tide_base + TIDE_RANGE * sin(_time * 0.8)
 
 	var cam := get_viewport().get_camera_3d()

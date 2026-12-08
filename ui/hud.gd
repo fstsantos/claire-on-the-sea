@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Interface: contador de conchas, dica de controles, mensagens e o tom azul debaixo d'água.
 
 var _shells: Label
+var _clock: Label
 var _hint: Label
 var _message: Label
 var _big: Label
@@ -23,6 +24,15 @@ func _ready() -> void:
 	_shells = _label(30)
 	_shells.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_shells.position = Vector2(24, 16)
+
+	# Relógio do jogo no canto de cima à direita.
+	_clock = _label(26)
+	_clock.anchor_left = 1.0
+	_clock.anchor_right = 1.0
+	_clock.offset_left = -140
+	_clock.offset_right = -24
+	_clock.offset_top = 18
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 	_hint = _label(18)
 	_hint.anchor_left = 0.0
@@ -63,6 +73,11 @@ func _ready() -> void:
 	_big.label_settings.shadow_size = 10
 	_big.label_settings.shadow_color = Color(0, 0, 0, 0.45)
 	_big.modulate.a = 0.0
+
+
+func set_clock(text: String) -> void:
+	if _clock and _clock.text != text:
+		_clock.text = text
 
 
 func _label(size: int) -> Label:

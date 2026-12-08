@@ -20,6 +20,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 - **20 conchas para coletar**, marcadas por fachos de luz. Cada uma toca um sininho.
 - **O mar** com ondas, maré, espuma e mergulho. Embaixo d'água há corais, algas e cardumes de peixes coloridos.
 - **Tubarões mansos** de 7 espécies, que só estão passeando.
+- **Dia e noite de verdade**: um dia inteiro dura 1 hora. O jogo começa às 7h30, o sol se põe às 18h com o céu alaranjado, e de noite aparecem as estrelas, a lua e os fachos do farol girando. A hora fica no canto de cima da tela.
 - **Gaivotas** voando sobre a ilha.
 - **Um segredo no fundo do mar** (veja abaixo, se quiser estragar a surpresa 😉).
 
@@ -55,7 +56,8 @@ Aperte **'** para abrir o console e digite os comandos com ou sem a barra (`/aju
 | `/velocidade [claire\|tubaroes] <mult>` | deixa mais rápido ou mais devagar |
 | `/pulo <mult>` | pulo mais alto |
 | `/voar` | liga ou desliga o voo |
-| `/sol <elevação> [direção]` | muda a posição do sol (27 = dia, 0 = pôr do sol, -10 = noite com estrelas, lua e o farol aceso) |
+| `/hora [hh:mm]` | mostra ou muda a hora do jogo (`/hora 18` = pôr do sol); `/hora parar`, `/hora continuar`, `/hora dia <minutos>` muda quanto dura um dia |
+| `/sol <elevação> [direção]` | põe o sol numa posição fixa e para o relógio (27 = dia, 0 = pôr do sol, -10 = noite) |
 | `/mare <metros>` | muda o nível do mar |
 | `/nevoa <mult>` | muda a névoa (0 = sem névoa) |
 | `/tempo <escala>` | câmera lenta ou acelerada |
