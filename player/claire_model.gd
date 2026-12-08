@@ -8,8 +8,6 @@ extends Node3D
 ## A frente deste nó é o -Z (o modelo original olha para +Z e é girado aqui).
 ## O modelo Kenney anterior está guardado em tools/claire_model_kenney.gd.txt.
 
-signal stepped
-
 const ModelScene := preload("res://player/claire/claire.glb")
 
 ## Metros por unidade da malha: ela vai de y=-1 (barra da saia) a y=1 (topo do cabelo).
@@ -43,7 +41,6 @@ var _legs := []  # [{hip: Node3D, knee: Node3D}] esquerda (x<0 na malha), direit
 var _phase := 0.0
 var _time := 0.0
 var _was_swimming := false
-var _last_half := 0
 
 
 func _ready() -> void:
@@ -362,11 +359,6 @@ func animate(delta: float, speed: float, on_floor: bool, swimming: bool, vertica
 	_bone(B_TORSO, Quaternion(Vector3.RIGHT, lerpf(0.04, 0.2, run)) * Quaternion(Vector3.UP, s * 0.1 * amp), k)
 	_bone(B_HEAD, Quaternion(Vector3.RIGHT, lerpf(-0.03, -0.12, run)), k)
 	_hips_offset(-absf(cos(p)) * 0.05 * amp, 1.0)
-
-	var half := int(floor(p / PI))
-	if half != _last_half:
-		_last_half = half
-		stepped.emit()
 
 
 func _swim_pose(delta: float, speed: float, vertical_speed: float, k: float) -> void:

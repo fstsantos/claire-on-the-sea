@@ -24,10 +24,11 @@ const GrassShader := preload("res://world/grass.gdshader")
 const SEA_LIMIT := 305.0
 const TIDE_BASE := 0.07
 const TIDE_RANGE := 0.07
+## Hora de referência para a direção do sol (o jogo começa numa hora sorteada).
 const START_HOUR := 7.5
 ## Altura máxima do sol (ao meio-dia), em graus.
 const NOON_ELEVATION := 70.0
-## Direção do sol às 7h30 (a do começo do jogo); ela gira 15° por hora.
+## Direção do sol às 7h30; ela gira 15° por hora.
 const START_DIRECTION := -62.0
 
 var terrain: StaticBody3D
@@ -47,7 +48,7 @@ var sky_mat: ShaderMaterial
 var daylight := 1.0
 ## Força do pôr do sol (0 com o sol alto ou bem abaixo do horizonte).
 var dusk := 0.0
-## Relógio do jogo, em horas (0–24). O jogo começa de manhã, às 7h30.
+## Relógio do jogo, em horas (0–24). Cada partida começa numa hora sorteada.
 var time_of_day := START_HOUR
 ## Duração de um dia inteiro (24 h do jogo) em minutos de verdade.
 var day_minutes := 60.0
@@ -86,13 +87,14 @@ var _ocean: AudioStreamPlayer
 var _chime: AudioStreamPlayer
 var _splash_sound: AudioStreamPlayer
 var _song: AudioStreamPlayer
-var _step: AudioStreamPlayer
 var _splash: CPUParticles3D
 var _wake: CPUParticles3D
 
 
 func _ready() -> void:
 	_rng.seed = 20261114
+	# fora do _rng (que monta a ilha igual toda vez): a hora muda a cada partida
+	time_of_day = randf() * 24.0
 	_build_sky()
 	terrain = Terrain.new()
 	terrain.name = "Terrain"
@@ -145,7 +147,6 @@ func _ready() -> void:
 	player.get_node("CameraRig").rotation.y = PI
 	player.get_node("Model").rotation.y = PI
 	player.splashed.connect(_on_splash)
-	player.get_node("Model").stepped.connect(_on_step)
 
 	mermaid.player = player
 	mermaid.found.connect(_on_mermaid_found)
@@ -701,10 +702,6 @@ func _build_audio() -> void:
 	_song.stream = AudioGen.mermaid_song()
 	_song.volume_db = -2.0
 	add_child(_song)
-	_step = AudioStreamPlayer.new()
-	_step.stream = AudioGen.step()
-	_step.volume_db = -16.0
-	add_child(_step)
 
 
 func _drop_mesh(radius: float) -> SphereMesh:
@@ -897,13 +894,6 @@ func _on_shell_collected(_shell: Area3D) -> void:
 func _on_mermaid_found() -> void:
 	_song.play()
 	hud.show_big("Você encontrou a sereia!!!", 8.0)
-
-
-func _on_step() -> void:
-	var wet := player.global_position.y < water_level() + 0.05
-	_step.pitch_scale = _rng.randf_range(0.85, 1.15) * (0.7 if wet else 1.0)
-	_step.volume_db = -11.0 if wet else -16.0
-	_step.play()
 
 
 func _on_splash(strength: float) -> void:

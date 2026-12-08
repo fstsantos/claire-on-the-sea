@@ -65,21 +65,6 @@ static func splash() -> AudioStreamWAV:
 	return _wav(out, false)
 
 
-## Passo na areia: um chiado curto e abafado.
-static func step() -> AudioStreamWAV:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
-	var n := int(0.16 * RATE)
-	var out := PackedFloat32Array()
-	out.resize(n)
-	var low := 0.0
-	for i in n:
-		var t := float(i) / n
-		low += (rng.randf() * 2.0 - 1.0 - low) * 0.3
-		out[i] = low * pow(1.0 - t, 3.0) * minf(t * 25.0, 1.0)
-	return _wav(out, false)
-
-
 static func chime() -> AudioStreamWAV:
 	var n := int(0.9 * RATE)
 	var out := PackedFloat32Array()
