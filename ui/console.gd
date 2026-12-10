@@ -239,6 +239,7 @@ func _register() -> void:
 	_reg(["tempo"], _cmd_time, "/tempo <escala>", "velocidade do jogo (1 = normal, 0.2 = câmera lenta)")
 	_reg(["limpar", "clear"], _cmd_clear, "/limpar", "limpa o console")
 	_reg(["reiniciar"], _cmd_restart, "/reiniciar", "recomeça o mundo do zero")
+	_reg(["sair", "quit"], _cmd_quit, "/sair | /quit", "fecha o jogo")
 
 
 func run(line: String) -> void:
@@ -765,3 +766,8 @@ func _cmd_restart(_a: Array[String]) -> void:
 	Engine.time_scale = 1.0
 	Input.mouse_mode = _prev_mouse
 	get_tree().reload_current_scene()
+
+
+## Fecha o jogo, como o "Sair" do menu de pausa.
+func _cmd_quit(_a: Array[String]) -> void:
+	get_tree().quit()
