@@ -26,6 +26,7 @@ const BirdSpecies := preload("res://world/bird_species.gd")
 const AudioGen := preload("res://world/audio_gen.gd")
 const FlagShader := preload("res://world/jolly_roger.gdshader")
 const MonkeyScene := preload("res://player/claire/monkey-figurehead.glb")
+const WheelShader := preload("res://world/ship_wheel.gdshader")
 
 const WOOD := Color(0.5, 0.34, 0.2)
 const WOOD_DARK := Color(0.33, 0.21, 0.12)
@@ -332,116 +333,157 @@ func _jolly_roger(deg: float, y: float) -> void:
 	_col_box(Vector3(w, 0.95, 0.22), xf * Transform3D(Basis(), Vector3(0.0, -0.47, -0.06)))
 
 
-## Timão do navio do capitão, pendurado meio torto na parede: aro de cambotas
-## emendadas com cinta e pregos de latão, raios e punhos torneados, cubo com tampa
-## de latão e uma tabuleta com o nome do navio. Marcas de tempo: madeira encardida,
-## punhos claros de tanta mão, um punho quebrado e lascado, um prego faltando, uma
-## rachadura no aro, latão esverdeado, ferro enferrujado e a corda gasta no punho
-## do rei (o de cima, que marca o leme no meio).
+## Timão do navio do capitão, pendurado meio torto na parede, pesado e grosso:
+## aro de duas camadas de cambotas com as emendas desencontradas, cinta e pregos de
+## latão, raios e punhos torneados, cubo com cintas de ferro e tampa de latão,
+## mancal e placa de madeira aparafusados na parede e uma tabuleta com o nome do
+## navio. A madeira é desenhada no shader ship_wheel.gdshader, com o veio seguindo
+## cada peça e as marcas de tempo (sol, sal, verniz descascando, rachaduras,
+## cupim, mossas, riscos, azinhavre e ferrugem escorridos). Na geometria: um punho
+## quebrado e lascado, um prego faltando e outro trocado por um de ferro, um
+## grampo de ferro segurando uma emenda, latão esverdeado, ferro enferrujado e a
+## corda gasta no punho do rei (o de cima, que marca o leme no meio).
 func _wheel(deg: float, yc: float) -> void:
+	const HUB_R := 0.11
+	const RIM_IN := 0.262
+	const RIM_OUT := 0.346
+	const RIM_H := 0.034
+	const BAND := Vector2(0.294, 0.315)
+	const SPOKES := 8
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 248
 	var base := Transform3D(_wall(deg), _p(deg, 2.83, yc))
 	var xf := base * Transform3D(Basis(Vector3.BACK, 0.12), Vector3.ZERO)
 	var ax := xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
-	# placa de madeira na parede, parafusos e o eixo
-	_tint = _worn_wood
-	_box("wood", Vector3(0.2, 0.2, 0.045), base * Transform3D(Basis(), Vector3(0, 0, -0.148)), WOOD)
+	var board := base * Transform3D(Basis(), Vector3(0, -0.7, -0.152))
+	var wood := ShaderMaterial.new()
+	wood.shader = WheelShader
+	wood.set_shader_parameter("to_wheel", Projection(xf.affine_inverse()))
+	wood.set_shader_parameter("hub_r", HUB_R)
+	wood.set_shader_parameter("rim_in", RIM_IN)
+	wood.set_shader_parameter("rim_out", RIM_OUT)
+	wood.set_shader_parameter("rim_h", RIM_H)
+	wood.set_shader_parameter("band_in", BAND.x)
+	wood.set_shader_parameter("band_out", BAND.y)
+	wood.set_shader_parameter("spokes", float(SPOKES))
+	wood.set_shader_parameter("tilt", 0.12)
+	wood.set_shader_parameter("board_center", Vector2(0, -0.7))
+	_mats.wheel = wood
+	var tone := func(lo: float, hi: float) -> Color: return Color.WHITE * rng.randf_range(lo, hi)
+
+	# placa de madeira na parede com quatro parafusos, mancal torneado e o eixo
+	_tint = Callable()
+	_box("wheel", Vector3(0.3, 0.3, 0.06), base * Transform3D(Basis(), Vector3(0, 0, -0.145)), Color.WHITE * 0.8)
+	_lathe("wheel", [Vector2(0, -0.116), Vector2(0.062, -0.116), Vector2(0.062, -0.09), Vector2(0.053, -0.081),
+			Vector2(0.046, -0.072), Vector2(0, -0.072)], ax, Color.WHITE * 0.85, 24)
 	_tint = _rusty
 	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		_sphere("iron", base * Vector3(c.x * 0.072, c.y * 0.072, -0.125), 0.012, IRON, 6, Vector3(1, 1, 0.45), base.basis)
-	_rod("iron", xf * Vector3(0, 0, -0.127), xf * Vector3(0, 0, -0.045), 0.02, IRON)
-	# cubo de madeira com cinta e tampa de latão
-	_tint = _worn_wood
-	_lathe("wood", [Vector2(0, -0.05), Vector2(0.06, -0.05), Vector2(0.077, -0.036), Vector2(0.08, -0.02),
-			Vector2(0.08, 0.02), Vector2(0.073, 0.033), Vector2(0.066, 0.038), Vector2(0, 0.038)], ax, WOOD_DARK, 20)
-	_tint = _old_brass
-	_lathe("old_brass", [Vector2(0.078, -0.013), Vector2(0.0835, -0.01), Vector2(0.0835, 0.01), Vector2(0.078, 0.013)], ax, BRASS, 20)
-	_lathe("old_brass", [Vector2(0, 0.036), Vector2(0.054, 0.036), Vector2(0.056, 0.042), Vector2(0.05, 0.05),
-			Vector2(0.036, 0.057), Vector2(0.016, 0.061), Vector2(0, 0.062)], ax, BRASS, 20)
-	for k in 8:
-		var t := TAU * (k + 0.5) / 8.0
-		_sphere("old_brass", xf * Vector3(cos(t) * 0.061, sin(t) * 0.061, 0.037), 0.0045, BRASS, 6)
-	_tint = _rusty
-	_sphere("iron", xf * Vector3(0, 0, 0.061), 0.009, IRON, 6)
+		var bolt := base * Vector3(c.x * 0.115, c.y * 0.115, -0.114)
+		_box("iron", Vector3(0.036, 0.036, 0.004), Transform3D(base.basis, bolt), IRON)
+		_lathe("iron", [Vector2(0, 0.0), Vector2(0.014, 0.0), Vector2(0.014, 0.008), Vector2(0, 0.008)],
+				Transform3D(base.basis * Basis(Vector3.RIGHT, PI * 0.5), bolt), IRON, 6)
+	_lathe("iron", [Vector2(0.061, -0.108), Vector2(0.066, -0.105), Vector2(0.066, -0.097), Vector2(0.061, -0.094)], ax, IRON, 24)
+	_rod("iron", xf * Vector3(0, 0, -0.116), xf * Vector3(0, 0, 0.06), 0.024, IRON, 12)
+	_lathe("iron", [Vector2(0.024, -0.075), Vector2(0.09, -0.075), Vector2(0.09, -0.066), Vector2(0.024, -0.066)], ax, IRON, 28)
 
-	# aro: oito cambotas, cada uma de um tom, com as emendas escuras entre elas
-	var spokes := 8
-	var rim := [Vector2(0.274, -0.016), Vector2(0.28, -0.024), Vector2(0.324, -0.024), Vector2(0.33, -0.016),
-			Vector2(0.332, 0.0), Vector2(0.33, 0.016), Vector2(0.324, 0.024), Vector2(0.28, 0.024),
-			Vector2(0.274, 0.016), Vector2(0.272, 0.0), Vector2(0.274, -0.016)]
-	_tint = _worn_wood
-	for k in spokes:
-		var a0 := PI * 0.5 + TAU * (k + 0.5) / spokes + 0.004
-		var a1 := PI * 0.5 + TAU * (k + 1.5) / spokes - 0.004
-		_ring_arc("wood", rim, a0, a1, 8, xf, WOOD * rng.randf_range(0.82, 1.08), WOOD_DARK * 0.4)
-	# cinta de latão na frente do aro e os pregos (um caiu, ficou o furo)
+	# cubo grosso com duas cintas de ferro (acima e abaixo dos raios) e a tampa de latão
+	_tint = Callable()
+	_lathe("wheel", [Vector2(0, -0.066), Vector2(0.094, -0.066), Vector2(0.106, -0.06), Vector2(HUB_R, -0.05),
+			Vector2(HUB_R, 0.042), Vector2(0.105, 0.05), Vector2(0.096, 0.054), Vector2(0, 0.054)], ax, Color.WHITE * 0.82, 28)
+	_tint = _rusty
+	for zc in [-0.046, 0.038]:
+		_lathe("iron", [Vector2(HUB_R - 0.002, zc - 0.007), Vector2(HUB_R + 0.004, zc - 0.005),
+				Vector2(HUB_R + 0.004, zc + 0.005), Vector2(HUB_R - 0.002, zc + 0.007)], ax, IRON, 28)
 	_tint = _old_brass
-	_ring_arc("old_brass", [Vector2(0.29, 0.0235), Vector2(0.31, 0.0235), Vector2(0.31, 0.0265),
-			Vector2(0.29, 0.0265), Vector2(0.29, 0.0235)], 0.0, TAU, 64, xf, BRASS, BRASS)
-	for k in spokes:
-		var t := PI * 0.5 + TAU * k / spokes
-		for off in [-0.045, 0.045]:
-			var pos := xf * Vector3(cos(t + off) * 0.3, sin(t + off) * 0.3, 0.0268)
+	_lathe("old_brass", [Vector2(0, 0.053), Vector2(0.088, 0.053), Vector2(0.091, 0.058), Vector2(0.086, 0.066),
+			Vector2(0.068, 0.075), Vector2(0.04, 0.081), Vector2(0.016, 0.084), Vector2(0, 0.085)], ax, BRASS, 28)
+	for k in SPOKES:
+		var t := TAU * (k + 0.5) / SPOKES
+		_sphere("old_brass", xf * Vector3(cos(t) * 0.078, sin(t) * 0.078, 0.07), 0.0058, BRASS, 6, Vector3(1, 1, 0.6), xf.basis)
+	_tint = _rusty
+	_lathe("iron", [Vector2(0, 0.083), Vector2(0.019, 0.083), Vector2(0.019, 0.096), Vector2(0.015, 0.1), Vector2(0, 0.1)], ax, IRON, 6)
+
+	# aro: duas camadas de cambotas chanfradas, cada uma de um tom, com as emendas
+	# da frente entre os raios e as de trás nos raios
+	var ch := 0.007
+	var front := [Vector2(RIM_IN, 0.0), Vector2(RIM_OUT, 0.0), Vector2(RIM_OUT, RIM_H - ch), Vector2(RIM_OUT - ch, RIM_H),
+			Vector2(RIM_IN + ch, RIM_H), Vector2(RIM_IN, RIM_H - ch), Vector2(RIM_IN, 0.0)]
+	var back := [Vector2(RIM_IN, -RIM_H + ch), Vector2(RIM_IN + ch, -RIM_H), Vector2(RIM_OUT - ch, -RIM_H),
+			Vector2(RIM_OUT, -RIM_H + ch), Vector2(RIM_OUT, 0.0), Vector2(RIM_IN, 0.0), Vector2(RIM_IN, -RIM_H + ch)]
+	_tint = Callable()
+	for k in SPOKES:
+		for layer in [[front, 0.5], [back, 0.0]]:
+			var a0: float = PI * 0.5 + TAU * (k + layer[1]) / SPOKES + 0.004
+			var a1: float = PI * 0.5 + TAU * (k + 1 + layer[1]) / SPOKES - 0.004
+			_ring_arc("wheel", layer[0], a0, a1, 10, xf, tone.call(0.82, 1.06), Color.WHITE * 0.25)
+	# cinta de latão na frente do aro e os pregos: um caiu (ficou o furo) e outro
+	# foi trocado por um de ferro
+	_tint = _old_brass
+	_ring_arc("old_brass", [Vector2(BAND.x, RIM_H - 0.0005), Vector2(BAND.y, RIM_H - 0.0005), Vector2(BAND.y, RIM_H + 0.0032),
+			Vector2(BAND.x, RIM_H + 0.0032), Vector2(BAND.x, RIM_H - 0.0005)], 0.0, TAU, 96, xf, BRASS, BRASS)
+	var nail_r := (BAND.x + BAND.y) * 0.5
+	for k in SPOKES:
+		var t := PI * 0.5 + TAU * k / SPOKES
+		for off in [-0.05, 0.05]:
+			var pos := xf * Vector3(cos(t + off) * nail_r, sin(t + off) * nail_r, RIM_H + 0.0034)
 			if k == 3 and off > 0.0:
 				_tint = Callable()
-				_sphere("matte", pos, 0.003, BLACK, 6, Vector3(1, 1, 0.3), xf.basis)
+				_sphere("matte", pos, 0.0035, BLACK, 6, Vector3(1, 1, 0.3), xf.basis)
+				_tint = _old_brass
+			elif k == 6 and off < 0.0:
+				_tint = _rusty
+				_sphere("iron", pos, 0.0065, IRON, 6, Vector3(1, 1, 0.5), xf.basis)
 				_tint = _old_brass
 			else:
-				_sphere("old_brass", pos, 0.0055, BRASS, 6, Vector3(1, 1, 0.5), xf.basis)
-	# rachadura no aro, dos dois lados da cinta
-	_tint = Callable()
-	var ct := PI * 0.5 + TAU * 6.3 / spokes
-	for side in [[0.276, 0.289], [0.311, 0.329]]:
-		var crack := []
-		for k in 5:
-			var rr: float = lerpf(side[0], side[1], k / 4.0)
-			var tt := ct + (0.012 if k % 2 == 0 else -0.01)
-			crack.append(Vector3(cos(tt) * rr, sin(tt) * rr, 0.0242))
-		_sweep("matte", crack, 0.0014, BLACK, 4, false, xf)
+				_sphere("old_brass", pos, 0.0062, BRASS, 6, Vector3(1, 1, 0.5), xf.basis)
+	# grampo de ferro segurando uma emenda da frente que abriu, entre a cinta e a borda
+	_tint = _rusty
+	var gt := PI * 0.5 + TAU * 2.5 / SPOKES
+	var gr := (RIM_IN + ch + BAND.x) * 0.5
+	var gb := xf.basis * Basis(Vector3.BACK, gt + PI * 0.5)
+	_box("iron", Vector3(0.05, 0.011, 0.003), Transform3D(gb, xf * Vector3(cos(gt) * gr, sin(gt) * gr, RIM_H + 0.0012)), IRON)
+	for off in [-0.07, 0.07]:
+		_sphere("iron", xf * Vector3(cos(gt + off) * gr, sin(gt + off) * gr, RIM_H + 0.003), 0.0042, IRON, 6, Vector3(1, 1, 0.5), xf.basis)
 
-	# raios e punhos torneados
-	var spoke := [Vector2(0, 0.06), Vector2(0.014, 0.06), Vector2(0.014, 0.082), Vector2(0.019, 0.088),
-			Vector2(0.019, 0.1), Vector2(0.014, 0.108), Vector2(0.012, 0.17), Vector2(0.0135, 0.215),
-			Vector2(0.017, 0.24), Vector2(0.017, 0.252), Vector2(0.014, 0.258), Vector2(0.014, 0.3), Vector2(0, 0.3)]
-	var handle := [Vector2(0, 0.32), Vector2(0.015, 0.32), Vector2(0.015, 0.338), Vector2(0.02, 0.345),
-			Vector2(0.02, 0.356), Vector2(0.0135, 0.365), Vector2(0.012, 0.385), Vector2(0.016, 0.41),
-			Vector2(0.02, 0.43), Vector2(0.02, 0.445), Vector2(0.016, 0.46), Vector2(0.011, 0.47),
-			Vector2(0.0115, 0.478), Vector2(0.019, 0.49), Vector2(0.022, 0.503), Vector2(0.02, 0.516),
-			Vector2(0.012, 0.526), Vector2(0, 0.529)]
-	for k in spokes:
-		var t := PI * 0.5 + TAU * k / spokes
+	# raios e punhos torneados, grossos
+	var spoke := [Vector2(0, 0.05), Vector2(0.024, 0.05), Vector2(0.024, 0.112), Vector2(0.03, 0.118),
+			Vector2(0.032, 0.127), Vector2(0.029, 0.137), Vector2(0.023, 0.15), Vector2(0.02, 0.185),
+			Vector2(0.0215, 0.212), Vector2(0.027, 0.232), Vector2(0.027, 0.244), Vector2(0.023, 0.254),
+			Vector2(0.023, 0.3), Vector2(0, 0.3)]
+	var handle := [Vector2(0, 0.32), Vector2(0.022, 0.32), Vector2(0.022, 0.347), Vector2(0.029, 0.353),
+			Vector2(0.029, 0.368), Vector2(0.021, 0.378), Vector2(0.018, 0.394), Vector2(0.022, 0.418),
+			Vector2(0.027, 0.437), Vector2(0.027, 0.452), Vector2(0.022, 0.465), Vector2(0.0155, 0.476),
+			Vector2(0.016, 0.484), Vector2(0.025, 0.496), Vector2(0.029, 0.509), Vector2(0.026, 0.522),
+			Vector2(0.015, 0.532), Vector2(0, 0.535)]
+	for k in SPOKES:
+		var t := PI * 0.5 + TAU * k / SPOKES
 		var sxf := xf * Transform3D(_along(Vector3(cos(t), sin(t), 0.0)), Vector3.ZERO)
-		_tint = _worn_wood
-		_lathe("wood", spoke, sxf, WOOD * rng.randf_range(0.85, 1.05), 10)
-		var grip := WOOD_LIGHT.lerp(WOOD, rng.randf_range(0.0, 0.35))
+		_tint = Callable()
+		_lathe("wheel", spoke, sxf, tone.call(0.85, 1.05), 14)
+		var grip: Color = tone.call(0.9, 1.1)
 		if k == 5:
 			# punho quebrado: sobrou o toco, com a madeira clara da quebra e lascas
 			var stub := handle.slice(0, 7)
-			stub.append(Vector2(0.0135, 0.397))
-			_lathe("wood", stub, sxf, grip, 10)
-			_tint = Callable()
-			_lathe("wood", [Vector2(0.0135, 0.397), Vector2(0.008, 0.401), Vector2(0, 0.4)], sxf, WOOD_LIGHT * 1.2, 10)
+			stub.append(Vector2(0.019, 0.402))
+			_lathe("wheel", stub, sxf, grip, 14)
+			_lathe("wood", [Vector2(0.019, 0.402), Vector2(0.01, 0.407), Vector2(0, 0.405)], sxf, WOOD_LIGHT * 1.2, 14)
 			for sp in 3:
 				var ang := TAU * sp / 3.0 + 0.5
-				_sphere("wood", sxf * Vector3(cos(ang) * 0.007, 0.404, sin(ang) * 0.007), 1.0, WOOD_LIGHT * 1.1, 5,
-						Vector3(0.0025, 0.012, 0.0025), sxf.basis * Basis(Vector3(sin(ang), 0.0, -cos(ang)), 0.3))
+				_sphere("wood", sxf * Vector3(cos(ang) * 0.01, 0.409, sin(ang) * 0.01), 1.0, WOOD_LIGHT * 1.1, 5,
+						Vector3(0.0035, 0.014, 0.0035), sxf.basis * Basis(Vector3(sin(ang), 0.0, -cos(ang)), 0.3))
 		else:
-			_lathe("wood", handle, sxf, grip, 10)
+			_lathe("wheel", handle, sxf, grip, 14)
 		if k == 0:
 			# punho do rei: corda enrolada no pescoço do punho
-			_tint = Callable()
-			for turn in 4:
+			for turn in 3:
 				var ring := []
-				for s2 in 11:
-					var a := TAU * s2 / 10.0
-					ring.append(Vector3(cos(a) * 0.0155, 0.367 + turn * 0.0055, sin(a) * 0.0155))
-				_sweep("rope", ring, 0.0032, ROPE.darkened(0.15), 5, true, sxf)
+				for s2 in 13:
+					var a := TAU * s2 / 12.0
+					ring.append(Vector3(cos(a) * 0.0215, 0.381 + turn * 0.0058, sin(a) * 0.0215))
+				_sweep("rope", ring, 0.0034, ROPE.darkened(0.15), 6, true, sxf)
 
 	# tabuleta com o nome do navio, embaixo do timão
-	var board := base * Transform3D(Basis(), Vector3(0, -0.7, -0.152))
-	_tint = _worn_wood
-	_box("wood", Vector3(0.46, 0.11, 0.03), board, WOOD_DARK)
+	_box("wheel", Vector3(0.46, 0.11, 0.03), board, Color.WHITE * 0.75)
 	_tint = _old_brass
 	_box("old_brass", Vector3(0.4, 0.07, 0.004), board * Transform3D(Basis(), Vector3(0, 0, 0.016)), BRASS)
 	_tint = _rusty
@@ -449,7 +491,7 @@ func _wheel(deg: float, yc: float) -> void:
 		_sphere("iron", board * Vector3(bx, 0, 0.016), 0.008, IRON, 6, Vector3(1, 1, 0.5), base.basis)
 	_tint = Callable()
 	_label("VINGANÇA RUIVA", board * Vector3(0, -0.002, 0.0185), base.basis, 18, Color(0.18, 0.11, 0.05))
-	_col_box(Vector3(1.08, 1.08, 0.24), base * Transform3D(Basis(), Vector3(0, 0, -0.05)))
+	_col_box(Vector3(1.1, 1.1, 0.26), base * Transform3D(Basis(), Vector3(0, 0, -0.04)))
 
 
 ## Madeira encardida: cada vértice um pouco mais claro ou mais escuro.
