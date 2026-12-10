@@ -1,6 +1,6 @@
 shader_type spatial;
 
-// Madeira do timão do Vingança Ruiva, com o veio seguindo cada peça: ao longo dos
+// Madeira do timão do Macacos Me Mordam, com o veio seguindo cada peça: ao longo dos
 // raios e dos punhos, na corda de cada cambota do aro (duas camadas, com as
 // emendas desencontradas), ao longo do eixo no cubo e no mancal, em pé na placa da
 // parede e deitado na tabuleta do nome.
@@ -87,7 +87,7 @@ void piece(vec3 p, out vec3 q, out float id, out float kind) {
 	float s = (atan(p.y, p.x) - PI * 0.5) / (TAU / spokes);
 	vec2 b = mat2(vec2(cos(tilt), sin(tilt)), vec2(-sin(tilt), cos(tilt))) * p.xy;
 	if (r > 0.6) {
-		q = vec3(b.y - board_center.y, p.z + 0.152, b.x - board_center.x);
+		q = vec3(b.y - board_center.y, p.z + 0.14, b.x - board_center.x);
 		id = 2.0;
 		kind = 4.0;
 	} else if (p.z < -0.112) {

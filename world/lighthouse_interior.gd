@@ -5,7 +5,7 @@ extends StaticBody3D
 ##    canecas, cartas, dados, moedas e o mapa do tesouro; barril de rum deitado com
 ##    torneira, caixote de garrafas, âncora, rolo de corda, balas de canhão, a
 ##    velha bandeira pirata pendurada numa verga, o timão do navio do capitão
-##    (o "Vingança Ruiva") com a tabuleta do nome, a carranca de macaco entalhada
+##    (o "Macacos Me Mordam") com a tabuleta do nome, a carranca de macaco entalhada
 ##    numa prateleira e uma mensagem numa garrafa.
 ##  - 1º andar, a cabine do capitão: rede com o chapéu de três pontas, escrivaninha
 ##    com diário de bordo, pena e tinteiro, luneta, navio na garrafa e vela; mapa
@@ -355,7 +355,7 @@ func _wheel(deg: float, yc: float) -> void:
 	var base := Transform3D(_wall(deg), _p(deg, 2.83, yc))
 	var xf := base * Transform3D(Basis(Vector3.BACK, 0.12), Vector3.ZERO)
 	var ax := xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
-	var board := base * Transform3D(Basis(), Vector3(0, -0.7, -0.152))
+	var board := base * Transform3D(Basis(), Vector3(0, -0.7, -0.14))
 	var wood := ShaderMaterial.new()
 	wood.shader = WheelShader
 	wood.set_shader_parameter("to_wheel", Projection(xf.affine_inverse()))
@@ -483,14 +483,14 @@ func _wheel(deg: float, yc: float) -> void:
 				_sweep("rope", ring, 0.0034, ROPE.darkened(0.15), 6, true, sxf)
 
 	# tabuleta com o nome do navio, embaixo do timão
-	_box("wheel", Vector3(0.46, 0.11, 0.03), board, Color.WHITE * 0.75)
+	_box("wheel", Vector3(0.58, 0.11, 0.03), board, Color.WHITE * 0.75)
 	_tint = _old_brass
-	_box("old_brass", Vector3(0.4, 0.07, 0.004), board * Transform3D(Basis(), Vector3(0, 0, 0.016)), BRASS)
+	_box("old_brass", Vector3(0.52, 0.07, 0.004), board * Transform3D(Basis(), Vector3(0, 0, 0.016)), BRASS)
 	_tint = _rusty
-	for bx in [-0.215, 0.215]:
+	for bx in [-0.275, 0.275]:
 		_sphere("iron", board * Vector3(bx, 0, 0.016), 0.008, IRON, 6, Vector3(1, 1, 0.5), base.basis)
 	_tint = Callable()
-	_label("VINGANÇA RUIVA", board * Vector3(0, -0.002, 0.0185), base.basis, 18, Color(0.18, 0.11, 0.05))
+	_label("MACACOS ME MORDAM", board * Vector3(0, -0.002, 0.0185), base.basis, 18, Color(0.18, 0.11, 0.05))
 	_col_box(Vector3(1.1, 1.1, 0.26), base * Transform3D(Basis(), Vector3(0, 0, -0.04)))
 
 
