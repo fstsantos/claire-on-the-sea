@@ -5,8 +5,8 @@ extends StaticBody3D
 ##    canecas, cartas, dados, moedas e o mapa do tesouro; barril de rum deitado com
 ##    torneira, caixote de garrafas, âncora, rolo de corda, balas de canhão, a
 ##    velha bandeira pirata pendurada numa verga, o timão do navio do capitão
-##    (o "Vingança Ruiva") com a tabuleta do nome, o cartaz de PROCURADO e uma
-##    mensagem numa garrafa.
+##    (o "Vingança Ruiva") com a tabuleta do nome, a carranca de macaco entalhada
+##    numa prateleira e uma mensagem numa garrafa.
 ##  - 1º andar, a cabine do capitão: rede com o chapéu de três pontas, escrivaninha
 ##    com diário de bordo, pena e tinteiro, luneta, navio na garrafa e vela; mapa
 ##    preso na parede por um punhal, baú, botas e o papagaio (a arara) no poleiro,
@@ -25,6 +25,7 @@ const BirdMesh := preload("res://world/bird_mesh.gd")
 const BirdSpecies := preload("res://world/bird_species.gd")
 const AudioGen := preload("res://world/audio_gen.gd")
 const FlagShader := preload("res://world/jolly_roger.gdshader")
+const MonkeyScene := preload("res://player/claire/monkey-figurehead.glb")
 
 const WOOD := Color(0.5, 0.34, 0.2)
 const WOOD_DARK := Color(0.33, 0.21, 0.12)
@@ -161,8 +162,8 @@ func _tavern(y: float) -> void:
 	_rope_coil(_p(236.0, 2.45, y), 0.24, 4.0)
 	_wheel(248.0, y + 1.45)
 
-	# Do outro lado da porta: o cartaz de procurado e uma mensagem numa garrafa.
-	_poster(300.0, y + 1.45)
+	# Do outro lado da porta: a carranca de macaco e uma mensagem numa garrafa.
+	_monkey_head(300.0, y)
 	_message_bottle(_p(306.0, 2.8, y), 2.4)
 
 
@@ -469,16 +470,51 @@ func _rusty(p: Vector3, col: Color) -> Color:
 	return col.lerp(Color(0.45, 0.22, 0.1), smoothstep(-0.2, 0.25, n))
 
 
-func _poster(deg: float, yc: float) -> void:
-	var tex := _image(96, 128, _poster_px)
-	_wall_panel(tex, deg, 2.975, yc, 0.42, 0.56, 0.0, false)
-	var xf := Transform3D(_wall(deg), _p(deg, 2.965, yc))
-	_label("PROCURADO", xf * Vector3(0, 0.2, 0.004), _wall(deg), 30, Color(0.3, 0.12, 0.05))
-	_label("CAPITÃO BARBA-RUIVA", xf * Vector3(0, -0.14, 0.004), _wall(deg), 13, Color(0.25, 0.13, 0.06))
-	_label("1000 dobrões de ouro", xf * Vector3(0, -0.2, 0.004), _wall(deg), 12, Color(0.45, 0.1, 0.05))
-	# prego no alto
-	_rod("iron", xf * Vector3(0, 0.25, -0.02), xf * Vector3(0, 0.25, 0.012), 0.004, IRON)
-	_sphere("iron", xf * Vector3(0, 0.25, 0.012), 0.008, IRON, 6)
+## Carranca de macaco entalhada em madeira e pintada de turquesa (modelo
+## `monkey-figurehead.glb`), em cima de uma prateleira presa na parede por duas
+## mãos-francesas. Olha para o meio da sala.
+func _monkey_head(deg: float, y: float) -> void:
+	const S := 0.27  # o modelo vem com ±1 m; fica com ~49 cm de altura
+	const WALL := 2.975
+	var wb := _wall(deg)
+	var base := Transform3D(wb, _p(deg, WALL, y + 1.22))  # topo da prateleira, rente à parede
+	var depth := 0.44
+	# prateleira com a beirada da frente arredondada, presa em duas tábuas na parede
+	_tint = _worn_wood
+	_box("wood", Vector3(0.56, 0.04, depth), base * Transform3D(Basis(), Vector3(0, -0.02, depth * 0.5)), WOOD_DARK)
+	_rod("wood", base * Vector3(-0.28, -0.02, depth), base * Vector3(0.28, -0.02, depth), 0.02, WOOD_DARK, 8)
+	for bx in [-0.19, 0.19]:
+		_box("wood", Vector3(0.045, 0.3, 0.03), base * Transform3D(Basis(), Vector3(bx, -0.19, 0.015)), WOOD)
+		var a: Vector3 = base * Vector3(bx, -0.31, 0.03)
+		var b: Vector3 = base * Vector3(bx, -0.045, depth - 0.07)
+		var along := (b - a).normalized()
+		var side := wb.x
+		_box("wood", Vector3(0.035, a.distance_to(b), 0.035), Transform3D(Basis(side, along, side.cross(along)), (a + b) * 0.5), WOOD)
+	_tint = _rusty
+	for bx in [-0.19, 0.19]:
+		for by in [-0.08, -0.29]:
+			_sphere("iron", base * Vector3(bx, by, 0.031), 0.009, IRON, 6, Vector3(1, 1, 0.45), wb)
+	_tint = Callable()
+
+	# a cabeça, com a nuca a 2 cm da parede e o pescoço apoiado na tábua
+	var scene: Node = MonkeyScene.instantiate()
+	var src: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+	var aabb := src.mesh.get_aabb()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = (src.mesh.surface_get_material(0) as StandardMaterial3D).albedo_texture
+	mat.roughness = 0.82  # madeira pintada e gasta: o material do modelo vinha metálico
+	var head := MeshInstance3D.new()
+	head.name = "Carranca"
+	head.mesh = src.mesh
+	head.material_override = mat
+	head.transform = base * Transform3D(Basis().scaled(Vector3.ONE * S),
+			Vector3(0, -aabb.position.y * S - 0.003, 0.02 - aabb.position.z * S))
+	add_child(head)
+	scene.free()
+	# a Claire bate na prateleira e na cabeça (do pé das mãos-francesas ao cocuruto)
+	var top := aabb.size.y * S
+	var front := maxf(depth + 0.02, 0.02 + aabb.size.z * S)
+	_col_box(Vector3(0.6, top + 0.33, front), base * Transform3D(Basis(), Vector3(0, (top - 0.33) * 0.5, front * 0.5)))
 
 
 func _message_bottle(pos: Vector3, yaw: float) -> void:
@@ -1182,15 +1218,6 @@ static func _seg(p: Vector2, a: Vector2, b: Vector2) -> float:
 	return p.distance_to(a + ab * t)
 
 
-static func _rbox(p: Vector2, c: Vector2, half: Vector2, r: float) -> float:
-	var d := (p - c).abs() - half + Vector2(r, r)
-	return Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length() + minf(maxf(d.x, d.y), 0.0) - r
-
-
-static func _ellipse(p: Vector2, c: Vector2, rx: float, ry: float) -> float:
-	return (Vector2((p.x - c.x) / rx, (p.y - c.y) / ry).length() - 1.0) * minf(rx, ry)
-
-
 ## Mapa do tesouro: ilha, caminho pontilhado, o X e a rosa dos ventos.
 func _map_texture(seed: int, island: Vector2, x_mark: Vector2) -> ImageTexture:
 	var dots := []
@@ -1229,34 +1256,6 @@ func _map_texture(seed: int, island: Vector2, x_mark: Vector2) -> ImageTexture:
 		col = _ink(col, ink, (absf(p.x - rose.x) / 3.0 + absf(p.y - rose.y) / 11.0 - 1.0) * 2.5)
 		return col
 	return _image(160, 120, px)
-
-
-func _poster_px(p: Vector2) -> Color:
-	var col := _parchment(p, Vector2(96, 128))
-	var ink := Color(0.28, 0.16, 0.08)
-	col = _ink(col, ink, absf(_rbox(p, Vector2(48, 64), Vector2(41, 57), 2.0)) - 0.5)
-	# rosto
-	var face := p.distance_to(Vector2(48, 68)) - 15.0
-	if face < 0.0:
-		col = Color(0.86, 0.66, 0.5)
-	# barba ruiva
-	var beard := maxf(p.distance_to(Vector2(48, 70)) - 18.5, 67.0 - p.y)
-	var strands := 0.85 + 0.15 * sin(p.x * 2.1 + p.y * 0.3)
-	col = col.lerp(Color(0.74, 0.28, 0.08) * strands, clampf(0.5 - beard, 0.0, 1.0))
-	col = _ink(col, ink, absf(face) - 0.5)
-	col = _ink(col, Color(0.35, 0.1, 0.05), _seg(p, Vector2(43, 77), Vector2(53, 77)) - 0.8)
-	col = _ink(col, Color(0.7, 0.45, 0.32), p.distance_to(Vector2(48, 69)) - 2.3)
-	col = _ink(col, BLACK, p.distance_to(Vector2(54, 64)) - 1.7)
-	# tapa-olho com a tira
-	col = _ink(col, BLACK, minf(p.distance_to(Vector2(41, 64)) - 4.3, _seg(p, Vector2(32, 57), Vector2(63, 61)) - 0.8))
-	# chapéu de três pontas com debrum dourado e caveirinha
-	var brim := _ellipse(p, Vector2(48, 52), 27.0, 6.0)
-	var crown := maxf(p.distance_to(Vector2(48, 50)) - 14.0, p.y - 52.0)
-	col = _ink(col, Color(0.1, 0.09, 0.09), minf(brim, crown))
-	col = _ink(col, Color(0.85, 0.65, 0.2), absf(brim) - 0.6)
-	col = _ink(col, Color(0.92, 0.9, 0.84), p.distance_to(Vector2(48, 44)) - 2.6)
-	col.a = 1.0
-	return col
 
 
 # ---------------------------------------------------------------- geometria
@@ -1541,7 +1540,7 @@ func _plane(tex: Texture2D, pos: Vector3, size: Vector2, yaw: float) -> void:
 	add_child(mi)
 
 
-## Painel com textura colado na parede curva (bandeira, cartaz, mapa).
+## Painel com textura colado na parede curva (bandeira, mapa).
 func _wall_panel(tex: Texture2D, deg: float, r: float, yc: float, w: float, h: float, wave: float, cutout: bool) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
