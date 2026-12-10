@@ -3,3 +3,7 @@
 *.translation
 export_presets.cfg
 build/
+
+# Claude Code: configuração e hook locais (caminhos desta máquina)
+.claude/settings.local.json
+.claude/hooks/
