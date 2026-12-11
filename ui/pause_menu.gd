@@ -9,8 +9,8 @@ const Settings := preload("res://ui/settings.gd")
 const Icon := preload("res://icon.png")
 const PlankShader := preload("res://ui/plank.gdshader")
 const MarkerShader := preload("res://ui/treasure_marker.gdshader")
+const TextStyle := preload("res://ui/text_style.gd")
 const PLANK_MARGIN := 6.0
-const CREAM := Color(1.0, 0.95, 0.84)
 
 const GOLD := Color(1.0, 0.86, 0.45)
 const MAGENTA := Color(0.82, 0.16, 0.52)
@@ -22,7 +22,6 @@ var _menu: Control
 var _main_buttons: VBoxContainer
 var _options: Control
 var _about: Control
-var _font: SystemFont
 var _planks: Array[Dictionary] = []
 var _marker: ColorRect
 var _marker_pos := Vector2.ZERO
@@ -35,9 +34,6 @@ func _ready() -> void:
 	_settings = Settings.load_values()
 	Settings.apply(_settings, world.player)
 
-	_font = SystemFont.new()
-	_font.font_names = PackedStringArray(["Segoe UI Black", "Arial Black", "Arial Rounded MT Bold", "Trebuchet MS", "DejaVu Sans"])
-	_font.font_weight = 900
 	_build_menu()
 
 
@@ -80,16 +76,10 @@ func close() -> void:
 func _title_label(size: int) -> Label:
 	var l := Label.new()
 	var s := LabelSettings.new()
-	s.font = _font
 	s.font_size = size
-	s.font_color = GOLD
-	s.outline_size = maxi(size / 6, 6)
-	s.outline_color = Color(0.45, 0.08, 0.36, 0.95)
-	s.shadow_size = size / 8
-	s.shadow_color = Color(0, 0, 0, 0.45)
-	s.shadow_offset = Vector2(0, size / 18.0)
 	l.label_settings = s
 	l.text = "Claire on the Sea"
+	TextStyle.apply(l, maxi(size / 9, 5))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -126,13 +116,8 @@ func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(360, 66)
-	b.add_theme_font_override("font", _font)
+	TextStyle.apply(b, 3)
 	b.add_theme_font_size_override("font_size", 30)
-	for state in ["font_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(state, CREAM)
-	b.add_theme_color_override("font_pressed_color", GOLD)
-	b.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0.04))
-	b.add_theme_constant_override("outline_size", 9)
 	var empty := StyleBoxEmpty.new()
 	empty.content_margin_left = 24
 	empty.content_margin_right = 24
@@ -169,7 +154,8 @@ func _plank(b: Button) -> void:
 
 func _panel() -> PanelContainer:
 	var p := PanelContainer.new()
-	var s := _style(Color(0.02, 0.1, 0.15, 0.86), Color(1, 0.86, 0.45, 0.5))
+	# papel claro: a letra preta fica como tinta
+	var s := _style(Color(0.94, 0.88, 0.75, 0.95), Color(0.36, 0.22, 0.1, 0.85))
 	s.content_margin_left = 36
 	s.content_margin_right = 36
 	s.content_margin_top = 26
@@ -179,11 +165,11 @@ func _panel() -> PanelContainer:
 	return p
 
 
-func _text(text: String, size := 24, color := Color(1, 1, 1)) -> Label:
+func _text(text: String, size := 26) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
+	TextStyle.apply(l)
 	return l
 
 
@@ -250,7 +236,7 @@ func _slider(min_v: float, max_v: float, step: float, value: float, on_change: C
 	s.value = value
 	s.custom_minimum_size = Vector2(300, 40)
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color(1, 1, 1, 0.18)
+	track.bg_color = Color(0.3, 0.2, 0.1, 0.25)
 	track.set_corner_radius_all(6)
 	track.content_margin_top = 6
 	track.content_margin_bottom = 6
@@ -295,7 +281,7 @@ func _build_options() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
 	panel.add_child(col)
-	var h := _text("Opções", 38, GOLD)
+	var h := _text("Opções", 40)
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(h)
 	var grid := GridContainer.new()
@@ -324,15 +310,16 @@ func _build_about() -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 16)
 	panel.add_child(col)
-	var h := _text("Sobre", 38, GOLD)
+	var h := _text("Sobre", 40)
 	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(h)
 	var body := RichTextLabel.new()
 	body.bbcode_enabled = true
 	body.fit_content = true
 	body.custom_minimum_size = Vector2(620, 0)
-	body.add_theme_font_size_override("normal_font_size", 21)
-	body.add_theme_font_size_override("bold_font_size", 21)
+	body.add_theme_font_size_override("normal_font_size", 22)
+	body.add_theme_font_size_override("bold_font_size", 22)
+	TextStyle.apply(body)
 	body.text = """A Claire está numa ilha no meio do mar. Explore a praia, nade, mergulhe entre corais e tubarões mansos e encontre as conchas escondidas. Quem sabe você não encontra uma sereia?
 
 [b]Controles[/b]

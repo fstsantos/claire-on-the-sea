@@ -6,6 +6,7 @@ extends CanvasLayer
 
 signal finished
 
+const TextStyle := preload("res://ui/text_style.gd")
 const TEXT := "Uma nova aventura começa aqui..."
 ## Tempos, em segundos desde o começo.
 const BLACK_OUT := 3.2
@@ -59,18 +60,8 @@ func _ready() -> void:
 	_shade.modulate.a = 0.0
 	add_child(_shade)
 
-	var font := SystemFont.new()
-	font.font_names = PackedStringArray(["Georgia", "Palatino Linotype", "Book Antiqua", "Constantia", "DejaVu Serif", "Liberation Serif", "serif"])
-	font.font_italic = true
 	var ls := LabelSettings.new()
-	ls.font = font
 	ls.font_size = 66
-	ls.font_color = Color(1.0, 0.95, 0.84)
-	ls.outline_size = 3
-	ls.outline_color = Color(0.12, 0.05, 0.1, 0.55)
-	ls.shadow_size = 14
-	ls.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
-	ls.shadow_offset = Vector2(0, 3)
 	_label = Label.new()
 	_label.label_settings = ls
 	_label.text = TEXT
@@ -87,6 +78,7 @@ func _ready() -> void:
 	_label.offset_top = -60
 	_label.offset_bottom = 60
 	_label.modulate.a = 0.0
+	TextStyle.apply(_label, 9)
 	add_child(_label)
 
 	_black = ColorRect.new()

@@ -3,6 +3,7 @@ extends CanvasLayer
 ## O minimapa (minimap.gd) é posto aqui dentro pelo world.gd.
 
 const Minimap := preload("res://ui/minimap.gd")
+const TextStyle := preload("res://ui/text_style.gd")
 
 var _shells: Label
 var _clock: Label
@@ -26,14 +27,14 @@ func _ready() -> void:
 	add_child(_overlay)
 
 	# contador de conchas logo abaixo do minimapa (que fica no canto de cima à esquerda)
-	_shells = _label(26)
+	_shells = _label(30)
 	_shells.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_shells.position = Vector2(Minimap.MARGIN, Minimap.MARGIN + Minimap.DIAMETER + 6.0)
 	_shells.size = Vector2(Minimap.DIAMETER, 36)
 	_shells.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	# Relógio do jogo no canto de cima à direita.
-	_clock = _label(26)
+	_clock = _label(30)
 	_clock.anchor_left = 1.0
 	_clock.anchor_right = 1.0
 	_clock.offset_left = -140
@@ -41,7 +42,7 @@ func _ready() -> void:
 	_clock.offset_top = 18
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
-	_hint = _label(18)
+	_hint = _label(24)
 	_hint.anchor_left = 0.0
 	_hint.anchor_right = 1.0
 	_hint.anchor_top = 1.0
@@ -55,7 +56,7 @@ func _ready() -> void:
 	_hint.offset_bottom = -20
 	_hint.text = "WASD andar   ·   Mouse olhar   ·   Shift correr   ·   Espaço pular / subir   ·   Ctrl mergulhar   ·   Roda zoom   ·   Esc pausa   ·   ' abre/fecha o console"
 
-	_message = _label(34)
+	_message = _label(40)
 	_message.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_message.anchor_left = 0.0
 	_message.anchor_right = 1.0
@@ -74,11 +75,7 @@ func _ready() -> void:
 	_big.offset_bottom = 60
 	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_big.label_settings.font_color = Color(1.0, 0.86, 0.45)
-	_big.label_settings.outline_size = 14
-	_big.label_settings.outline_color = Color(0.45, 0.1, 0.4, 0.95)
-	_big.label_settings.shadow_size = 10
-	_big.label_settings.shadow_color = Color(0, 0, 0, 0.45)
+	TextStyle.apply(_big, 9)
 	_big.modulate.a = 0.0
 
 
@@ -91,11 +88,9 @@ func _label(size: int) -> Label:
 	var l := Label.new()
 	var s := LabelSettings.new()
 	s.font_size = size
-	s.font_color = Color(1, 1, 1)
-	s.outline_size = 6
-	s.outline_color = Color(0.05, 0.2, 0.3, 0.9)
 	l.label_settings = s
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	TextStyle.apply(l, maxi(size / 7, 4))
 	add_child(l)
 	return l
 

@@ -27,6 +27,7 @@ const AudioGen := preload("res://world/audio_gen.gd")
 const FlagShader := preload("res://world/jolly_roger.gdshader")
 const MonkeyScene := preload("res://player/claire/monkey-figurehead.glb")
 const WheelShader := preload("res://world/ship_wheel.gdshader")
+const TextStyle := preload("res://ui/text_style.gd")
 
 const WOOD := Color(0.5, 0.34, 0.2)
 const WOOD_DARK := Color(0.33, 0.21, 0.12)
@@ -1620,6 +1621,7 @@ func _wall_panel(tex: Texture2D, deg: float, r: float, yc: float, w: float, h: f
 func _label(text: String, pos: Vector3, b: Basis, size: int, col: Color) -> void:
 	var l := Label3D.new()
 	l.text = text
+	l.font = TextStyle.FONT
 	l.font_size = size
 	l.pixel_size = 0.0022
 	l.modulate = col

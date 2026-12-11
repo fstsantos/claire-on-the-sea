@@ -9,6 +9,7 @@ extends Control
 ## com sombra de relevo, e as construções (píer, cabana, farol) por cima.
 
 const MapShader := preload("res://ui/minimap.gdshader")
+const TextStyle := preload("res://ui/text_style.gd")
 
 ## O mapa cobre de -MAP_HALF a +MAP_HALF metros em x e em z (a ilha e a ilhota).
 const MAP_HALF := 192.0
@@ -141,22 +142,22 @@ func _ready() -> void:
 	_arrow.draw.connect(_draw_arrow)
 	add_child(_arrow)
 
-	# "N" num disquinho escuro em cima do aro
+	# "N" num disquinho claro em cima do aro
 	_north = Control.new()
 	_north.size = Vector2(22, 22)
 	_north.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_north.draw.connect(func() -> void: _north.draw_circle(_north.size * 0.5, 10.5, Color(0.05, 0.06, 0.07, 0.92)))
+	_north.draw.connect(func() -> void: _north.draw_circle(_north.size * 0.5, 10.5, Color(0.95, 0.91, 0.8, 0.95)))
 	add_child(_north)
 	var letter := Label.new()
 	letter.text = "N"
 	var ls := LabelSettings.new()
 	ls.font_size = 15
-	ls.font_color = Color(1, 1, 1)
 	letter.label_settings = ls
 	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	letter.set_anchors_preset(Control.PRESET_FULL_RECT)
 	letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	TextStyle.apply(letter)
 	_north.add_child(letter)
 
 

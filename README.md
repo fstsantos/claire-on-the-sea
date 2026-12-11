@@ -14,6 +14,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 
 - **Abertura**: a tela clareia do preto às 6h da manhã, com a Claire na praia olhando o farol e o sol nascendo no mar. No meio da tela aparece a frase "Uma nova aventura começa aqui..." e toca uma musiquinha misteriosa (acordes em ré menor e uma caixinha de música, tudo gerado por código). Dá para jogar desde o primeiro segundo.
 - **Menu de pausa** no Esc (Continuar, Opções, Sobre, Sair). Os botões são tábuas de madeira velha, cada uma diferente (veios, nó, rachadura, pregos enferrujados com escorrido de ferrugem, manchas de sal, riscos e ponta lascada). Um "X" vermelho de mapa do tesouro, com a trilha tracejada, fica à esquerda da opção escolhida, e essa tábua acende com a borda dourada. Nas Opções dá para mudar volume, sensibilidade do mouse, inverter o mouse e tela cheia, e elas ficam salvas.
+- **Letra de caligrafia antiga** em todos os textos (menos no console): a **Clarigrafia**, uma fonte feita só para o jogo a partir de uma amostra de alfabeto escrito a pena, em tinta preta. Por cima do jogo ela tem um contornozinho creme para não sumir no escuro.
 - **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos (alguns com flores de hibisco), além de uma ilhota pequena ali perto.
 - **Um píer de madeira** entrando no mar e um guarda-sol na praia onde a Claire começa.
 - **Uma cabana estilo "Lagoa Azul"** perto do meio da ilha. Ela fica sobre palafitas, tem paredes de taquara e telhado de folhas de palmeira. Tem também varanda com rede e, dentro, cama de bambu, mesa de toco e cocos.
@@ -147,9 +148,11 @@ world/      a ilha, o mar, o céu, os bichos, as casas e os sons
   *.gdshader        água, céu, capim, folhas, flores, pássaros, tubarões, cauda da sereia
 player/     a Claire: movimento, câmera e o modelo 3D
 ui/         a tela (contador de conchas, mensagens), o minimapa (minimap.gd),
-            a abertura (opening.gd), o console, o menu de pausa (pause_menu.gd)
-            e as opções salvas (settings.gd)
-tools/      ferramentas (make_icon.gd gera o ícone) e tentativas antigas
+            a abertura (opening.gd), o console, o menu de pausa (pause_menu.gd),
+            as opções salvas (settings.gd) e a letra dos textos
+            (text_style.gd com fonts/Clarigrafia.ttf)
+tools/      ferramentas (make_icon.gd gera o ícone; make_font.py gera a fonte
+            Clarigrafia a partir de fonte_amostra.png) e tentativas antigas
             guardadas como referência
 ```
 
