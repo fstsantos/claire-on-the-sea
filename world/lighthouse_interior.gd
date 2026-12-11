@@ -4,7 +4,7 @@ extends StaticBody3D
 ##  - Térreo, a taverna: mesa-barril com garrafas vazias, vela acesa numa garrafa,
 ##    canecas, cartas, dados, moedas e o mapa do tesouro; barril de rum deitado com
 ##    torneira, caixote de garrafas, âncora, rolo de corda, balas de canhão, a
-##    velha bandeira pirata pendurada numa verga, o timão do navio do capitão
+##    velha bandeira pirata pregada na parede, o timão do navio do capitão
 ##    (o "Macacos Me Mordam") com a tabuleta do nome, a carranca de macaco entalhada
 ##    numa prateleira e uma mensagem numa garrafa.
 ##  - 1º andar, a cabine do capitão: rede com o chapéu de três pontas, escrivaninha
@@ -28,7 +28,8 @@ const Props := preload("res://world/props.gd")
 const BirdMesh := preload("res://world/bird_mesh.gd")
 const BirdSpecies := preload("res://world/bird_species.gd")
 const AudioGen := preload("res://world/audio_gen.gd")
-const FlagShader := preload("res://world/jolly_roger.gdshader")
+const FlagTex := preload("res://world/textures/bandeira_pirata.png")
+const FlagRelief := preload("res://world/textures/bandeira_pirata_relevo.png")
 const MonkeyScene := preload("res://player/claire/monkey-figurehead.glb")
 const WheelShader := preload("res://world/ship_wheel.gdshader")
 const TextStyle := preload("res://ui/text_style.gd")
@@ -253,103 +254,56 @@ func _anchor(deg: float, y: float) -> void:
 	_col_box(Vector3(0.8, 1.1, 0.25), Transform3D(_wall(deg), _p(deg, 2.72, y + 0.55)))
 
 
-## Bandeira pirata velha pendurada numa verga gasta, presa na parede por dois
-## ganchos de ferro e amarrada com corda nos ilhoses. O pano cai em dobras e
-## despenca um pouco entre as amarras; o desenho, os furos e os rasgos ficam no
-## shader (world/jolly_roger.gdshader).
+## Bandeira pirata velha pregada na parede: uma imagem só, feita por
+## tools/make_flag.py (lona cinza desbotada, rasgada em tiras e remendada, caveira
+## de tinta rachada e descascando, pregos enferrujados e a sombra do pano na
+## parede, que aparece também pelos furos), com um mapa de relevo para a luz pegar
+## na trama, nos vincos, na tinta e nos pregos. A placa segue os gomos retos da
+## parede, quase encostada neles.
 func _jolly_roger(deg: float, y: float) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 221
-	var w := 1.32
-	var h := 0.88
-	var xf := Transform3D(_wall(deg), _p(deg, 2.83, y + 2.08))
-	var ties := 4.0
-	var cloth := func(u: float, v: float) -> Vector3:
-		var scallop := sin(PI * fposmod(u * ties, 1.0))
-		var yy := -0.012 - v * h - 0.022 * scallop * scallop * (1.0 - v)
-		var z := (0.012 + 0.03 * v) * (0.7 * sin(TAU * 3.4 * u + 0.6) + 0.3 * sin(TAU * 7.1 * u + 2.0 + 2.0 * v))
-		z += 0.016 * (1.0 - v) * (1.0 - v) * cos(TAU * ties * u)
-		z += 0.05 * smoothstep(0.7, 1.0, u) * smoothstep(0.55, 1.0, v)
-		z -= 0.025 * v
-		return Vector3((u - 0.5) * w, yy, z)
+	const W := 1.52   # largura da imagem: o pano tem 1,40 m, o resto é a folga da sombra
+	const H := 1.07
+	var yc := y + 1.62
+	var seg := deg_to_rad(10.0)
+	var r_face := 3.0 * cos(seg * 0.5)        # o meio de cada gomo reto da parede
+	var span := W / 2.99
+	var a0 := deg_to_rad(deg) - span * 0.5
+	var a1 := a0 + span
+	# colunas nas pontas e em cada quina de gomo, para a placa dobrar junto
+	var cols: Array[float] = [a0, a1]
+	var k := ceili(a0 / seg)
+	while k * seg < a1:
+		cols.append(k * seg)
+		k += 1
+	cols.sort()
+	var pt := func(a: float, v: float) -> Vector3:
+		var r := r_face / cos(fposmod(a, seg) - seg * 0.5) - 0.006
+		return Vector3(cos(a) * r, yc + (0.5 - v) * H, sin(a) * r)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nx := 40
-	var ny := 20
-	var e := 0.002
-	for j in ny + 1:
-		for i in nx + 1:
-			var u := float(i) / nx
-			var v := float(j) / ny
-			var p: Vector3 = cloth.call(u, v)
-			var du: Vector3 = cloth.call(u + e, v) - cloth.call(u - e, v)
-			var dv: Vector3 = cloth.call(u, v + e) - cloth.call(u, v - e)
-			# fundo das dobras e a faixa logo embaixo da verga mais escuros
-			var ao := clampf(0.8 + (p.z + 0.025 * v) * 7.0, 0.5, 1.0) * (0.72 + 0.28 * smoothstep(0.0, 0.08, v))
-			st.set_uv(Vector2(u, v))
-			st.set_normal((xf.basis * dv.cross(du)).normalized())
-			st.set_color(Color(ao, ao, ao))
-			st.add_vertex(xf * p)
-	for j in ny:
-		for i in nx:
-			var a := j * (nx + 1) + i
-			for k in [a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1]:
-				st.add_index(k)
-	var mat := ShaderMaterial.new()
-	mat.shader = FlagShader
-	mat.set_shader_parameter("aspect", w / h)
+	for i in cols.size() - 1:
+		var ua := (cols[i] - a0) / span
+		var ub := (cols[i + 1] - a0) / span
+		var mid := seg * (floorf((cols[i] + cols[i + 1]) * 0.5 / seg) + 0.5)
+		var n := -Vector3(cos(mid), 0.0, sin(mid))
+		var q := [pt.call(cols[i], 0.0), pt.call(cols[i + 1], 0.0), pt.call(cols[i + 1], 1.0), pt.call(cols[i], 1.0)]
+		var uv := [Vector2(ua, 0), Vector2(ub, 0), Vector2(ub, 1), Vector2(ua, 1)]
+		_tri_uv(st, [q[0], q[1], q[2]], [uv[0], uv[1], uv[2]], n)
+		_tri_uv(st, [q[0], q[2], q[3]], [uv[0], uv[2], uv[3]], n)
+	st.generate_tangents()
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = FlagTex
+	mat.normal_enabled = true
+	mat.normal_texture = FlagRelief
+	mat.roughness = 0.9
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var mi := MeshInstance3D.new()
 	mi.name = "Bandeira"
 	mi.mesh = st.commit()
 	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-
-	# Verga: um pau velho, torto de leve, com um nó entalhado numa ponta, uma
-	# argola de ferro e a outra ponta quebrada, lascada.
-	_tint = _worn_wood
-	var spar := xf * Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(-0.74, 0.0, 0.0))
-	var prof := [Vector2(0, 0), Vector2(0.026, 0), Vector2(0.036, 0.01), Vector2(0.037, 0.028), Vector2(0.03, 0.04)]
-	for k in 14:
-		var hh := 0.06 + k * 0.1
-		prof.append(Vector2(0.029 + 0.003 * sin(k * 1.7) + rng.randf_range(-0.001, 0.001), hh))
-	prof.append_array([Vector2(0.027, 1.45), Vector2(0.02, 1.468), Vector2(0.008, 1.476), Vector2(0, 1.474)])
-	_lathe("wood", prof, spar, WOOD_DARK.lerp(WOOD, 0.4), 10)
-	for k in 4:
-		var ang := TAU * k / 4.0 + 0.4
-		var tip := spar * Vector3(cos(ang) * 0.012, 1.468 + rng.randf_range(0.005, 0.02), sin(ang) * 0.012)
-		_sphere("wood", tip, 1.0, WOOD_LIGHT, 5, Vector3(0.003, 0.016, 0.003),
-				spar.basis * Basis(Vector3(sin(ang), 0.0, -cos(ang)), 0.25))
-	_tint = _rusty
-	_lathe("iron", [Vector2(0.031, 0.05), Vector2(0.034, 0.053), Vector2(0.034, 0.082), Vector2(0.031, 0.085)], spar, IRON, 12)
-	# ganchos de ferro saindo da parede, com a ponta virada para cima
-	for gx in [-0.5, 0.5]:
-		var wall_z := -(0.17 - (3.0 - sqrt(9.0 - gx * gx))) - 0.01
-		var hook := [Vector3(gx, -0.05, wall_z), Vector3(gx, -0.05, -0.025)]
-		for k in 9:
-			var a := deg_to_rad(lerpf(-100.0, 60.0, k / 8.0))
-			hook.append(Vector3(gx, sin(a) * 0.05, cos(a) * 0.05))
-		_sweep("iron", hook, 0.009, IRON, 6, false, xf)
-		_sphere("iron", xf * hook[hook.size() - 1], 0.012, IRON, 6)
-		_lathe("iron", [Vector2(0, 0), Vector2(0.03, 0), Vector2(0.026, 0.008), Vector2(0, 0.01)],
-				xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(gx, -0.05, wall_z + 0.005)), IRON, 10)
-	# amarras de corda passando pelos ilhoses, uma delas com a ponta solta pendurada
-	_tint = Callable()
-	for k in 5:
-		var tx := clampf(k * 0.25, 0.023, 0.977) * w - w * 0.5
-		for turn in [-0.006, 0.006]:
-			var loop := []
-			for s2 in 13:
-				var a := TAU * s2 / 12.0
-				loop.append(Vector3(tx + turn, -0.014 + sin(a) * 0.046, cos(a) * 0.038))
-			_sweep("rope", loop, 0.005, ROPE.darkened(0.1 + 0.15 * rng.randf()), 5, true, xf)
-	var tail := []
-	for k in 8:
-		var t := k / 7.0
-		tail.append(Vector3(-w * 0.5 + 0.03 - 0.03 * t + 0.01 * sin(t * 5.0), -0.05 - 0.3 * t, 0.04 + 0.015 * sin(t * 3.0)))
-	_sweep("rope", tail, 0.005, ROPE.darkened(0.2), 5, false, xf)
-	_sphere("rope", xf * (tail[tail.size() - 1] as Vector3), 1.0, ROPE.darkened(0.1), 5, Vector3(0.008, 0.02, 0.008))
-	_tint = Callable()
-	_col_box(Vector3(w, 0.95, 0.22), xf * Transform3D(Basis(), Vector3(0.0, -0.47, -0.06)))
 
 
 ## Timão do navio do capitão, pendurado meio torto na parede, pesado e grosso:
