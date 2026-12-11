@@ -22,6 +22,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
   - **Térreo, a taverna**: mesa feita de barril com garrafas vazias, uma vela acesa numa garrafa (a luz tremula), canecas, cartas, dados, moedas e o mapa do tesouro; barril de rum deitado com torneira, caixote de garrafas, balas de canhão, rolo de corda e âncora. Na parede ficam a velha **bandeira de caveira**, pendurada numa verga presa por ganchos de ferro e amarrada com corda (pano desbotado pelo sol, manchas de água do mar com linhas de sal, mofo, remendo costurado, furos de bala chamuscados, um rasgo de sabre, um canto queimado, a ponta esfarrapada em tiras e a caveira com a tinta rachada e descascando), e o **timão do navio do capitão**, grosso e pesado, com a tabuleta "Macacos Me Mordam". Ele tem aro de duas camadas de cambotas, cubo com cintas de ferro e fica preso por um mancal e uma placa aparafusada na parede. A madeira tem o veio seguindo cada peça e as marcas de tempo: cinza do sol e do sal, verniz descascando, rachaduras, cupim, mossas, riscos, latão esverdeado escorrido, ferrugem dos parafusos, punhos lustrados pelas mãos, um punho quebrado e lascado, um prego faltando, um grampo de ferro numa emenda e corda gasta no punho de cima. Do outro lado da porta ficam uma **carranca de macaco** entalhada e pintada de turquesa, numa prateleira, e uma mensagem numa garrafa.
   - **1º andar, a cabine do capitão**: rede listrada pendurada no teto com o chapéu de três pontas, escrivaninha com diário de bordo, pena e tinteiro, luneta, navio na garrafa e vela, um mapa preso na parede com um punhal, baú, botas e o **papagaio** (uma arara) no poleiro, que vira a cabeça para seguir a Claire e grita quando ela chega perto.
   - **2º andar, o paiol**: canhão apontado para a janelinha da escada, balas, barris de pólvora, um barril com sabres e remos, uma rede de pesca com boias de vidro caindo pelo vão da escada e o **baú do tesouro** aberto, cheio de ouro, com joias, um colar de pérolas e uma taça.
+  - **Abandonado há muito tempo**: os três andares têm **teias de aranha** velhas e empoeiradas nos cantos do teto, embaixo dos degraus, nas janelinhas, no corrimão, na luminária, entre os raios do timão, na corda da rede e presas nos barris e baús, com fios soltos balançando no ar e uma **aranhazinha** por andar que desce e sobe no fio. Tem pó em cima de todos os móveis e acumulado no chão junto da parede, grãos de pó flutuando no ar, umidade escorrida embaixo das janelas, mofo no rodapé, reboco caído mostrando os tijolos, manchas de goteira no teto, folhas secas e areia que o vento trouxe pela porta, cogumelos num canto úmido, um ninho abandonado numa janelinha, tocos de vela derretidos, uma ampulheta parada, páginas do diário caídas no chão, uma garrafa quebrada e um buraco de rato.
 
   Garrafas esquecidas aparecem também em alguns degraus. Quando a Claire passa da porta para dentro, entra devagar uma **música de pirata** de fundo, feita só para o jogo e gerada por código: steel drum, flauta, marimba, baixo de reggae, órgão e bongôs em lá menor, com um eco de sala de pedra. Ela toca em todos os andares e na sala da lanterna, e some aos poucos quando a Claire sai para a varanda ou para a praia. Lá em cima fica a sala da lanterna, com a lente girando, e uma porta para a varanda circular com guarda-corpo, onde dá para andar em volta e ver a ilha toda. Pulando de frente para o guarda-corpo, a Claire passa por cima dele e despenca lá de cima até a areia. Quando o sol se põe, o farol acende os fachos e eles giram sobre o mar.
 - **20 conchas para coletar**, marcadas por fachos de luz. Cada uma toca um sininho.
@@ -136,6 +137,7 @@ world/      a ilha, o mar, o céu, os bichos, as casas e os sons
   hut.gd            a cabana "Lagoa Azul"
   lighthouse.gd     o farol (escada caracol, lanterna e varanda)
   lighthouse_interior.gd  o esconderijo pirata dentro do farol (móveis, tesouro, papagaio)
+  lighthouse_decay.gd     o farol abandonado: teias, aranhas, pó, mofo, umidade e coisas largadas
   sharks.gd         os tubarões
   birds.gd          os pássaros: como cada espécie voa, pousa, come e dorme
   bird_species.gd   a ficha de cada espécie (forma, cores, asas, jeito de voar)
@@ -145,7 +147,8 @@ world/      a ilha, o mar, o céu, os bichos, as casas e os sons
   mermaid.gd        a sereia e o peixinho
   mermaid_house.gd  a mansão da sereia
   audio_gen.gd      todos os sons, gerados por código
-  *.gdshader        água, céu, capim, folhas, flores, pássaros, tubarões, cauda da sereia
+  *.gdshader        água, céu, capim, folhas, flores, pássaros, tubarões, cauda da sereia,
+                    teias de aranha, pó e areia do farol
 player/     a Claire: movimento, câmera e o modelo 3D
 ui/         a tela (contador de conchas, mensagens), o minimapa (minimap.gd),
             a abertura (opening.gd), o console, o menu de pausa (pause_menu.gd),

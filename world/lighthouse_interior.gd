@@ -14,6 +14,10 @@ extends StaticBody3D
 ##  - 2º andar, o paiol: canhão apontado para a janela, balas, barris de pólvora,
 ##    barril com sabres e remos, rede de pesca com boias de vidro pendurada no vão
 ##    da escada e o baú do tesouro aberto, com ouro, joias e um colar de pérolas.
+## O farol está abandonado há muito tempo: teias de aranha, pó, umidade, mofo,
+## reboco caindo e coisas largadas (lighthouse_decay.gd). O pó por cima dos
+## móveis é uma segunda passada nos materiais (world/dust_overlay.gdshader); no
+## vidro, que é transparente, ele vai pintado nos vértices virados para cima.
 ## Tudo por código. As peças de um mesmo material vão numa malha só (poucas
 ## chamadas de desenho). A colisão fica na camada 2, como os guarda-corpos: a
 ## Claire bate nos móveis e a câmera passa por eles sem pular.
@@ -28,6 +32,8 @@ const FlagShader := preload("res://world/jolly_roger.gdshader")
 const MonkeyScene := preload("res://player/claire/monkey-figurehead.glb")
 const WheelShader := preload("res://world/ship_wheel.gdshader")
 const TextStyle := preload("res://ui/text_style.gd")
+const Decay := preload("res://world/lighthouse_decay.gd")
+const DustShader := preload("res://world/dust_overlay.gdshader")
 
 const WOOD := Color(0.5, 0.34, 0.2)
 const WOOD_DARK := Color(0.33, 0.21, 0.12)
@@ -58,6 +64,13 @@ const GOBLET := [Vector2(0, 0), Vector2(0.04, 0), Vector2(0.04, 0.006), Vector2(
 		Vector2(0.03, 0.096), Vector2(0, 0.09)]
 const CANDLE := [Vector2(0, 0), Vector2(0.012, 0), Vector2(0.012, 0.09), Vector2(0.007, 0.097), Vector2(0, 0.098)]
 const FLAME := [Vector2(0, 0), Vector2(0.007, 0.006), Vector2(0.009, 0.016), Vector2(0.006, 0.03), Vector2(0, 0.045)]
+## Quanto pó junta em cada material (a chama, o timão, que tem o próprio
+## shader, e o "fresh", das coisas que chegaram há pouco, nada).
+const DUST_PASS := {"wood": 0.8, "iron": 0.65, "old_brass": 0.6, "gold": 0.3, "cloth": 0.55,
+		"rope": 0.55, "leather": 0.7, "matte": 0.65, "gem": 0.2}
+## Pó no vidro, pintado nos vértices.
+const DUST := Color(0.6, 0.57, 0.52)
+const DUST_VERTEX := {"glass": 0.5}
 const COIN := [Vector2(0, 0), Vector2(0.019, 0), Vector2(0.019, 0.004), Vector2(0, 0.004)]
 
 ## A Claire: o papagaio olha para ela e grita quando ela chega perto.
@@ -68,6 +81,7 @@ var _steps := 24
 var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
 var _st := {}
+var _dust_of := {}
 var _mats := {}
 var _candle_light: OmniLight3D
 var _parrot := {}
@@ -92,6 +106,10 @@ func build(lh) -> void:
 	_cabin(_fh)
 	_armory(_fh * 2.0)
 	_stair_bottles()
+	var decay := Decay.new()
+	decay.name = "Abandono"
+	add_child(decay)
+	decay.build(self, lh)
 	for key in _st:
 		var mi := MeshInstance3D.new()
 		mi.name = "Pecas_" + key
@@ -1338,11 +1356,18 @@ func _make_materials() -> void:
 	var flame := StandardMaterial3D.new()
 	flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mats.flame = flame
+	_mats.fresh = Props.material(Color.WHITE, 0.75)
 	for m in _mats.values():
 		var sm := m as StandardMaterial3D
 		sm.albedo_color = Color.WHITE
 		sm.vertex_color_use_as_albedo = true
 		sm.vertex_color_is_srgb = true
+	for key in DUST_PASS:
+		var dust := ShaderMaterial.new()
+		dust.shader = DustShader
+		dust.set_shader_parameter("amount", DUST_PASS[key])
+		dust.render_priority = -1    # antes do vidro, para não cobrir as garrafas
+		(_mats[key] as Material).next_pass = dust
 
 
 func _s(key: String) -> SurfaceTool:
@@ -1350,6 +1375,7 @@ func _s(key: String) -> SurfaceTool:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_st[key] = st
+		_dust_of[st] = DUST_VERTEX.get(key, 0.0)
 	return _st[key]
 
 
@@ -1393,15 +1419,30 @@ func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: 
 		nb = nc
 		nc = tn
 	var tinted := _tint.is_valid()
-	st.set_color(_tint.call(a, col) if tinted else col)
+	var dk: float = _dust_of.get(st, 0.0)
+	st.set_color(_shade(a, na, col, tinted, dk))
 	st.set_normal(na)
 	st.add_vertex(a)
-	st.set_color(_tint.call(b, col) if tinted else col)
+	st.set_color(_shade(b, nb, col, tinted, dk))
 	st.set_normal(nb)
 	st.add_vertex(b)
-	st.set_color(_tint.call(c, col) if tinted else col)
+	st.set_color(_shade(c, nc, col, tinted, dk))
 	st.set_normal(nc)
 	st.add_vertex(c)
+
+
+## Cor de um vértice: o desgaste do material (_tint) e, só no vidro (os outros
+## materiais ganham o pó pelo dust_overlay), o pó assentado por cima do que está
+## virado para cima, em manchas.
+func _shade(p: Vector3, n: Vector3, col: Color, tinted: bool, dk: float) -> Color:
+	if tinted:
+		col = _tint.call(p, col)
+	if dk > 0.0 and n.y > 0.35:
+		var k := dk * smoothstep(0.35, 0.9, n.y) * (0.45 + 0.35 * _noise.get_noise_3d(p.x * 40.0, p.y * 40.0, p.z * 40.0))
+		var alpha := col.a
+		col = col.lerp(DUST, k)
+		col.a = lerpf(alpha, 1.0, k * 0.4) if alpha < 1.0 else alpha
+	return col
 
 
 func _quad(st: SurfaceTool, v: Array, n: Array, col: Color) -> void:
