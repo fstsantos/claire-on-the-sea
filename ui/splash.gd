@@ -6,6 +6,8 @@ extends CanvasLayer
 ## o jogo trava um instante, mas a imagem é a mesma e o som continua. Depois o
 ## logo apaga para o preto e a abertura da ilha (ui/opening.gd) clareia do preto
 ## com a frase e a música. Com a ilha pronta, qualquer tecla ou clique pula o logo.
+## O Esc pula a qualquer momento: o logo e a vinheta somem na hora, a ilha é
+## montada com a tela já preta (se ainda não estava) e a abertura clareia do preto.
 
 const AudioGen := preload("res://world/audio_gen.gd")
 const LogoTexture := preload("res://ui/pereira-games-logo.jpeg")
@@ -28,6 +30,10 @@ const BUILD_AT := IMPACT + FADE_IN + SWEEP + 0.2
 ## O logo fica na tela pelo menos até aqui (contando o tempo da montagem).
 const HOLD_UNTIL := 6.8
 const FADE_OUT := 1.4
+## Quando o Esc pula o logo: o logo e o som somem nesse tempo e a tela fica
+## preta por alguns quadros (para o preto aparecer antes de a montagem travar).
+const SKIP_FADE := 0.25
+const SKIP_BLACK_FRAMES := 3
 ## Aproximação lenta do logo, do começo ao fim.
 const ZOOM := 0.05
 
@@ -45,6 +51,14 @@ var _out_t := -1.0
 var _start_ms := 0
 var _built_ms := 0
 var _done := false
+## Quanto o logo está aceso agora (0 a 1).
+var _shown := 0.0
+## O Esc pediu para pular o logo: de onde o logo e o som apagam, e há quanto tempo.
+var _skip := false
+var _skip_t := 0.0
+var _skip_from := 0.0
+var _skip_db := VOLUME_DB
+var _black_frames := 0
 
 
 func _ready() -> void:
@@ -80,6 +94,9 @@ func _process(delta: float) -> void:
 	if _done:
 		return
 	var dt := minf(delta, 0.05)
+	if _skip:
+		_process_skip(dt)
+		return
 	if _t < 0.0:
 		_wait += dt
 		if _wait < BLACK_BEFORE or not WorkerThreadPool.is_task_completed(_sting_task):
@@ -96,6 +113,7 @@ func _process(delta: float) -> void:
 		out = smoothstep(0.0, FADE_OUT, _t - _out_t)
 		shown *= 1.0 - out
 		_sound.volume_db = VOLUME_DB + linear_to_db(maxf(1.0 - out, 0.001))
+	_shown = shown
 	_mat.set_shader_parameter("fade", shown)
 	_mat.set_shader_parameter("sweep", (_t - IMPACT - FADE_IN) / SWEEP)
 	_logo.scale = Vector2.ONE * (1.0 + ZOOM * _t / (HOLD_UNTIL + FADE_OUT))
@@ -110,6 +128,40 @@ func _process(delta: float) -> void:
 			_out_t = _t
 	elif _t - _out_t >= FADE_OUT:
 		_finish()
+
+
+## Esc: o logo e a vinheta somem em SKIP_FADE; com a tela já preta, a ilha
+## é montada (se ainda não estava) e a abertura começa no quadro seguinte.
+func _process_skip(dt: float) -> void:
+	_skip_t += dt
+	var k := smoothstep(0.0, SKIP_FADE, _skip_t)
+	_mat.set_shader_parameter("fade", _skip_from * (1.0 - k))
+	if _sound:
+		_sound.volume_db = _skip_db + linear_to_db(maxf(1.0 - k, 0.001))
+	if k < 1.0:
+		return
+	_black_frames += 1
+	if _black_frames < SKIP_BLACK_FRAMES:
+		return
+	if _sound and _sound.playing:
+		_sound.stop()
+	if _world == null:
+		if _t < 0.0:
+			# a vinheta nem chegou a tocar; a tarefa dela ainda precisa ser esperada
+			WorkerThreadPool.wait_for_task_completion(_sting_task)
+			_t = 0.0
+		_build_world()
+		return
+	_finish()
+
+
+func _start_skip() -> void:
+	if _skip:
+		return
+	_skip = true
+	_skip_from = _shown
+	if _sound:
+		_skip_db = _sound.volume_db
 
 
 func _play_sting() -> void:
@@ -142,6 +194,7 @@ static func _bus() -> StringName:
 ## Monta a ilha por trás do logo, parada (pausada) até o logo sair. A abertura
 ## dela só começa no _finish.
 func _build_world() -> void:
+	var start := Time.get_ticks_msec()
 	get_tree().paused = true
 	var scene := load(WORLD_SCENE) as PackedScene
 	_world = scene.instantiate()
@@ -152,6 +205,7 @@ func _build_world() -> void:
 	# o último nó recebe as teclas primeiro: assim o logo as segura antes do jogo
 	get_parent().move_child(self, -1)
 	_built_ms = Time.get_ticks_msec()
+	print("Logo do Pereira: ilha montada em %d ms" % (_built_ms - start))
 
 
 ## O logo apagou (e a vinheta junto): solta a ilha e começa a abertura, que
@@ -170,5 +224,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
-		if _world and _out_t < 0.0 and event.is_pressed() and not event.is_echo():
+		if not event.is_pressed() or event.is_echo():
+			return
+		if event is InputEventKey and (event as InputEventKey).keycode == KEY_ESCAPE:
+			_start_skip()
+		elif _world and _out_t < 0.0:
 			_out_t = _t

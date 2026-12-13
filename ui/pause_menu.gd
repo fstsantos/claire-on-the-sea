@@ -11,6 +11,10 @@ const PlankShader := preload("res://ui/plank.gdshader")
 const MarkerShader := preload("res://ui/treasure_marker.gdshader")
 const TextStyle := preload("res://ui/text_style.gd")
 const PLANK_MARGIN := 6.0
+## Letra das tábuas: maior e com o traço mais grosso que o resto, sem halo, para
+## ler bem em cima da madeira.
+const PLANK_FONT_SIZE := 38
+const PLANK_EMBOLDEN := 1.0
 
 const GOLD := Color(1.0, 0.86, 0.45)
 const MAGENTA := Color(0.82, 0.16, 0.52)
@@ -26,6 +30,7 @@ var _planks: Array[Dictionary] = []
 var _marker: ColorRect
 var _marker_pos := Vector2.ZERO
 var _time := 0.0
+var _plank_font: FontVariation
 
 
 func _ready() -> void:
@@ -118,9 +123,14 @@ func _style(bg: Color, border: Color) -> StyleBoxFlat:
 func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(360, 66)
-	TextStyle.apply(b, 3)
-	b.add_theme_font_size_override("font_size", 30)
+	b.custom_minimum_size = Vector2(380, 74)
+	TextStyle.apply(b)
+	if _plank_font == null:
+		_plank_font = FontVariation.new()
+		_plank_font.base_font = TextStyle.FONT
+		_plank_font.variation_embolden = PLANK_EMBOLDEN
+	b.add_theme_font_override("font", _plank_font)
+	b.add_theme_font_size_override("font_size", PLANK_FONT_SIZE)
 	var empty := StyleBoxEmpty.new()
 	empty.content_margin_left = 24
 	empty.content_margin_right = 24
@@ -269,9 +279,9 @@ func _check(value: bool, on_change: Callable) -> Button:
 	var b := _button("", func() -> void: pass)
 	b.toggle_mode = true
 	b.button_pressed = value
-	b.custom_minimum_size = Vector2(190, 50)
+	b.custom_minimum_size = Vector2(210, 58)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_font_size_override("font_size", 30)
 	b.text = "Ligado" if value else "Desligado"
 	b.toggled.connect(func(on: bool) -> void:
 		b.text = "Ligado" if on else "Desligado"
