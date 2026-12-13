@@ -41,7 +41,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
   Os albatrozes rondam o farol planando. De tempos em tempos um mergulha com um **graveto** no bico até o **ninho** que eles começam no corrimão, à direita dela. Uma pedrada espanta o albatroz: voam penas, ele grita, larga o graveto e foge para o mar. Se o ninho ficar pronto, a Claire desmancha o ninho e a onda inteira recomeça. As ondas são estas:
   - **1ª onda**: 5 albatrozes, um mergulhando por vez;
   - **2ª onda**: 8 albatrozes, dois de cada vez, mais rápidos e fazendo zigue-zague;
-  - **3ª onda**: 10 albatrozes, três de cada vez, e no fim o **albatroz grandão**, que só desiste na terceira pedrada.
+  - **3ª onda**: 10 albatrozes, três de cada vez, e no fim o chefe, o **Albatroz Mestre**: bem maior que os outros, chega com tambores e um rugido, só desiste na quinta pedrada e, nas duas últimas, fica furioso (mais rápido, ziguezagueando mais e mergulhando com menos espera).
 
   O jogo tem **dois modos**:
   - **Fácil** (o padrão, pensado para uma criança de uns 8 anos):

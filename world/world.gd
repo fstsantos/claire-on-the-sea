@@ -777,6 +777,7 @@ func _build_wildlife() -> void:
 
 
 func _build_audio() -> void:
+	_master_limiter()
 	_ocean = AudioStreamPlayer.new()
 	_ocean.stream = AudioGen.ocean()
 	_ocean.volume_db = -9.0
@@ -797,6 +798,18 @@ func _build_audio() -> void:
 	_lighthouse_music = AudioStreamPlayer.new()
 	_lighthouse_music.bus = _lighthouse_bus()
 	add_child(_lighthouse_music)
+
+
+## Limitador no fim de tudo (barramento Master): quando vários sons fortes
+## coincidem (um albatroz gritando perto, o rugido do Albatroz Mestre, a chegada
+## dele), o volume encosta no teto em vez de estourar. Só age nesses picos.
+static func _master_limiter() -> void:
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectHardLimiter:
+			return
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, lim)
 
 
 ## Barramento da música do farol, com um eco curto de sala de pedra (criado uma

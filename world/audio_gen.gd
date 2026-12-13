@@ -727,15 +727,24 @@ static func _wing_flaps(out: PackedFloat32Array, rng: RandomNumberGenerator, sta
 
 
 ## Volume pela janela de 0,3 s mais forte (não pelo pico, que num som rouco é
-## um pulso solto), com os picos arredondados.
-static func _level_wav(out: PackedFloat32Array, rms: float) -> AudioStreamWAV:
+## um pulso solto), com os picos arredondados. Com hear_hz, mede só o que fica
+## acima dessa frequência (o grave fundo quase não se ouve, e num som com tambor
+## ele tomaria a medida toda, deixando o resto baixinho).
+static func _level_wav(out: PackedFloat32Array, rms: float, hear_hz := 0.0) -> AudioStreamWAV:
+	var heard := out
+	if hear_hz > 0.0:
+		heard = out.duplicate()
+		var hp := Svf.new(hear_hz, 0.7)
+		for i in heard.size():
+			hp.step(heard[i])
+			heard[i] = hp.high
 	var win := int(0.3 * RATE)
 	var best := 0.0
 	var start := 0
 	while start < out.size():
 		var e := 0.0
 		for i in range(start, mini(start + win, out.size())):
-			e += out[i] * out[i]
+			e += heard[i] * heard[i]
 		best = maxf(best, e / win)
 		start += int(win / 6.0)
 	var gain := rms / maxf(sqrt(best), 0.0001)
@@ -794,6 +803,97 @@ static func albatross_squawk(variant := 0) -> AudioStreamWAV:
 		_croak(out, rng, 0.36, 0.14, f0 * 1.1, f0 * 1.3, f0, fm, 1.0, 0.9, 0.55, 0.005, 0.06)
 	_wing_flaps(out, rng, rng.randf_range(0.06, 0.1), 4, rng.randf_range(0.13, 0.16), 0.5)
 	return _level_wav(out, 0.16)
+
+
+## Quantas versões do rugido do Albatroz Mestre existem (albatross_master_roar(0..n-1)).
+const MASTER_ROARS := 2
+
+
+## Rugido do Albatroz Mestre, o chefe da 3ª onda: a mesma voz rouca dos outros,
+## mas bem mais grave e comprida, com uma segunda voz uma oitava abaixo (o peito
+## enorme) e o bico batendo pesado no fim. Usado quando ele chama rondando o
+## farol e quando fica furioso.
+static func albatross_master_roar(variant := 0) -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4400 + variant * 23
+	var out := _buffer(1.9)
+	_master_roar(out, rng, 0.0, variant)
+	return _level_wav(out, 0.16)
+
+
+static func _master_roar(out: PackedFloat32Array, rng: RandomNumberGenerator, start: float, variant: int) -> void:
+	var fm := Vector3(rng.randf_range(560.0, 620.0), rng.randf_range(1150.0, 1250.0), rng.randf_range(2250.0, 2450.0))
+	var t := start
+	if variant % 2 == 1:  # "KRÔ-KRÔ-" antes do rugido
+		for k in 2:
+			_croak(out, rng, t, 0.13, 95.0, 118.0, 92.0, fm * 0.92, 1.0, 0.55, 0.8, 0.01, 0.05)
+			_croak(out, rng, t, 0.13, 47.5, 59.0, 46.0, fm * 0.7, 1.0, 0.3, 0.45, 0.01, 0.05)
+			t += 0.2
+	var dur := 1.15 if variant % 2 == 0 else 0.95
+	_croak(out, rng, t, dur, 88.0, 150.0, 82.0, fm, 1.0, 0.6, 1.0, 0.06, 0.3)
+	_croak(out, rng, t, dur, 44.0, 75.0, 41.0, fm * 0.72, 1.0, 0.35, 0.6, 0.08, 0.3)
+	_bill_clap(out, rng, t + dur - 0.05, 0.4, 13.0, 0.75)
+
+
+## Metais graves (para a chegada do chefe): dente de serra em duas vozes um
+## pouco desafinadas, com o brilho (passa-baixa) abrindo no ataque e fechando.
+static func _brass(out: PackedFloat32Array, start: float, dur: float, midi: float, amp: float) -> void:
+	var i0 := int(start * RATE)
+	var n := mini(int((dur + 0.4) * RATE), out.size() - i0)
+	var f := _hz(midi)
+	var tone := Svf.new(400.0, 0.9)
+	var ph_a := 0.0
+	var ph_b := 0.37
+	var inc_a := f * 0.996 / RATE
+	var inc_b := f * 1.004 / RATE
+	for i in n:
+		var sec := float(i) / RATE
+		if i % 32 == 0:
+			tone.tune(450.0 + 2200.0 * smoothstep(0.0, 0.08, sec) * exp(-sec * 1.4), 0.9)
+		ph_a = fmod(ph_a + inc_a, 1.0)
+		ph_b = fmod(ph_b + inc_b, 1.0)
+		tone.step(ph_a + ph_b - 1.0)
+		var env := smoothstep(0.0, 0.04, sec) * (1.0 - smoothstep(dur, dur + 0.4, sec))
+		out[i0 + i] += tone.low * env * amp
+
+
+## Tambor grave (bumbo de guerra): o "tum" caindo de 120 para 58 Hz, com o
+## segundo harmônico (para soar até em caixinha de som pequena) e a pele batida
+## (ruído abafado) no começo.
+static func _war_drum(out: PackedFloat32Array, rng: RandomNumberGenerator, start: float, amp: float) -> void:
+	var i0 := int(start * RATE)
+	var n := mini(int(1.1 * RATE), out.size() - i0)
+	var ph := 0.0
+	var skin := Svf.new(260.0, 0.8)
+	var knock := Svf.new(520.0, 1.2)
+	for i in n:
+		var sec := float(i) / RATE
+		ph += TAU * lerpf(58.0, 120.0, exp(-sec * 14.0)) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		skin.step(noise)
+		var body := (sin(ph) + 0.5 * sin(2.0 * ph) + 0.2 * sin(3.0 * ph)) * exp(-sec * 3.6) * minf(sec / 0.003, 1.0)
+		out[i0 + i] += (body * 0.25 + skin.low * 1.4 * exp(-sec * 16.0) + knock.step(noise) * 2.2 * exp(-sec * 22.0)) * amp
+
+
+## Chegada do Albatroz Mestre: "tum... tum... TUUUM" num tambor de guerra, metais
+## graves e tensos (lá com mi bemol, o trítono, na região do violoncelo) e, por cima, o rugido dele. Bem
+## mais forte que os outros sons da missão, para avisar que é o chefe.
+static func albatross_master_arrival() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4500
+	var out := _buffer(2.9)
+	# o tambor fica bem por baixo do rugido (mais alto, ele tomava o som todo)
+	_war_drum(out, rng, 0.0, 0.28)
+	_war_drum(out, rng, 0.34, 0.3)
+	_war_drum(out, rng, 0.68, 0.38)
+	for m in [45.0, 51.0, 57.0]:
+		_brass(out, 0.68, 1.6, m, 0.3 if m == 45.0 else 0.22)
+	var roar := _buffer(2.0)
+	_master_roar(roar, rng, 0.0, 0)
+	var at := int(0.95 * RATE)
+	for i in mini(roar.size(), out.size() - at):
+		out[at + i] += roar[i] * 1.3
+	return _level_wav(out, 0.15, 250.0)
 
 
 ## Cebola latindo: "au-au", dois latidos curtos de cachorro médio, o segundo

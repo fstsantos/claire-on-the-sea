@@ -13,8 +13,10 @@ extends Node3D
 ## no bico até o ninho que eles começam no corrimão da varanda, à direita dela.
 ## Uma pedrada espanta o albatroz (ele larga o graveto e foge para o mar). Se o
 ## ninho ficar pronto (8 gravetos no fácil, 5 no difícil), a onda recomeça; cada
-## onda começa sem ninho. Na 3ª onda, depois dos outros, vem o albatroz grandão,
-## que só desiste na 3ª pedrada. Depois da 3ª onda a missão termina e a Claire
+## onda começa sem ninho. Na 3ª onda, depois dos outros, vem o chefe, o Albatroz
+## Mestre (BOSS_*): bem maior, chega com tambores e um rugido, só desiste na 5ª
+## pedrada e, nas duas últimas, fica furioso (mais rápido, ziguezagueando mais e
+## mergulhando com menos espera). Depois da 3ª onda a missão termina e a Claire
 ## fica livre.
 ##
 ## Dois modos (MODES; o console troca com /missao facil ou /missao dificil):
@@ -54,12 +56,31 @@ const MODES := {
 }
 ## Cada onda: quantos albatrozes, quantos mergulham ao mesmo tempo, intervalo
 ## entre um mergulho e outro (s), velocidade (m/s), zigue-zague (m) e se o
-## grandão vem no fim.
+## Albatroz Mestre vem no fim.
 const WAVES := [
 	{"count": 5, "attackers": 1, "gap": [2.6, 4.0], "speed": 10.0, "weave": 0.0, "boss": false},
 	{"count": 8, "attackers": 2, "gap": [1.8, 3.0], "speed": 12.0, "weave": 2.5, "boss": false},
 	{"count": 10, "attackers": 3, "gap": [1.3, 2.3], "speed": 13.5, "weave": 4.0, "boss": true},
 ]
+## O chefe da 3ª onda: nome, tamanho (vezes o de um albatroz comum), tamanho da
+## área de acerto (menor que o do corpo: senão, por ser maior, ele ficaria mais
+## fácil de acertar), pedradas que aguenta e com quantas restando ele fica
+## furioso; furioso, a velocidade e o zigue-zague crescem BOSS_FURY vezes.
+const BOSS_NAME := "Albatroz Mestre"
+const BOSS_SIZE := 2.4
+const BOSS_HIT_SIZE := 1.8
+const BOSS_HP := 5
+const BOSS_FURY_HP := 2
+const BOSS_FURY := 1.25
+## Ele vem do mar a BOSS_ARRIVE_SPEED m/s (os outros, 10 a 13,5), para não dar
+## tempo de acertá-lo antes de começar a rondar, e freia nos últimos
+## BOSS_ARRIVE_BRAKE metros; volta assim também depois de deixar um graveto.
+const BOSS_ARRIVE_SPEED := 32.0
+const BOSS_ARRIVE_BRAKE := 30.0
+## Quanto tempo (s) ele plana antes de poder mergulhar de novo; os outros, 1,5 s.
+const BOSS_PATIENCE := 1.0
+const BOSS_FURY_PATIENCE := 0.6
+
 ## Rastro da pedra (metros, no máximo).
 const STREAK := 2.4
 ## Camadas em que a pedra bate: cenário e paredes (1); passa pelos guarda-corpos e vidros (2).
@@ -130,6 +151,7 @@ var _attack_timer := 0.0
 var _to_spawn := 0
 var _boss_pending := false
 var _boss: Node3D
+var _boss_furious := false
 var _call_timer := 2.0
 var _release := -1.0
 var _slingshot: Node3D
@@ -146,6 +168,13 @@ var _voices: Array[AudioStreamPlayer3D] = []
 var _voice_i := 0
 var _call: AudioStream
 var _squawk: AudioStream
+## Sons do Albatroz Mestre, feitos numa thread enquanto o jogo começa (levam uns
+## 0,4 s); _boss_sounds() espera por eles na primeira vez que são usados.
+var _master_roar: AudioStream
+var _master_arrival: AudioStreamPlayer
+var _boss_task := -1
+var _boss_arrival_wav: AudioStreamWAV
+var _boss_roar_wavs: Array[AudioStreamWAV] = []
 var _bird_meshes: Dictionary
 var _streak_mesh: CylinderMesh
 var _glow_mat: StandardMaterial3D
@@ -463,6 +492,15 @@ func _build_effects() -> void:
 	for v in AudioGen.ALBATROSS_SQUAWKS:
 		squawks.add_stream(-1, AudioGen.albatross_squawk(v))
 	_squawk = squawks
+	# a chegada do Albatroz Mestre toca sem posição (vale para a tela toda), forte
+	# mas sem passar do máximo (com +4 dB o pico chegava a 1,3 e estourava)
+	_master_arrival = AudioStreamPlayer.new()
+	_master_arrival.volume_db = 1.0
+	add_child(_master_arrival)
+	_boss_task = WorkerThreadPool.add_task(func() -> void:
+		_boss_arrival_wav = AudioGen.albatross_master_arrival()
+		for v in AudioGen.MASTER_ROARS:
+			_boss_roar_wavs.append(AudioGen.albatross_master_roar(v)))
 	_snap = AudioStreamPlayer.new()
 	# várias versões do tiro, sorteadas (sem repetir a anterior), com a altura e o
 	# volume variando um pouco a cada vez
@@ -806,13 +844,16 @@ func _attacks(delta: float) -> void:
 		var pick: Node3D = null
 		var options := []
 		for b in _birds:
-			if b.mode == Albatross.HOLD and b.mode_time > 1.5:
+			var patience := 1.5
+			if b == _boss:
+				patience = BOSS_FURY_PATIENCE if _boss_furious else BOSS_PATIENCE
+			if b.mode == Albatross.HOLD and b.mode_time > patience:
 				options.append(b)
 		if not options.is_empty():
 			pick = options[randi() % options.size()]
 			_send_attack(pick)
 		_attack_timer = randf_range(w.gap[0], w.gap[1])
-	# o grandão só vem quando os outros já foram embora
+	# o Albatroz Mestre só vem quando os outros já foram embora
 	if _boss_pending and _to_spawn == 0 and _active_count() == 0:
 		_boss_pending = false
 		_spawn_boss()
@@ -823,7 +864,7 @@ func _send_attack(b: Node3D) -> void:
 	b.carry(true)
 	b.set_mode(Albatross.ATTACK)
 	if randf() < 0.6:
-		_voice(_call, b.pos, 0.0)
+		_bird_call(b, 0.0)
 	if mode().warn and _bark_t <= 0.0:
 		# o Cebola levanta, olha para ele e late
 		_bark_t = 1.4
@@ -955,23 +996,55 @@ func _spawn_wave(w: int, far: float) -> void:
 func _spawn_boss() -> void:
 	var b := Albatross.new()
 	b.meshes = _bird_meshes
-	b.size_mult = 1.6
-	b.hp = 3
+	b.size_mult = BOSS_SIZE
+	b.hit_size = BOSS_HIT_SIZE
+	b.hp = BOSS_HP
 	b.pos = claire_spot() + sea_dir() * 110.0 + Vector3.UP * 14.0
 	var m := mode()
 	b.slot = claire_spot() + sea_dir() * m.boss_dist + Vector3.UP * 7.0
 	b.orbit_r = m.boss_orbit
-	b.speed = (WAVES[wave].speed + 1.0) * m.speed
-	b.arrive_speed = WAVES[wave].speed + 1.0
-	b.weave = 5.0 * m.weave
+	b.speed = (WAVES[wave].speed + 2.5) * m.speed
+	b.arrive_speed = BOSS_ARRIVE_SPEED
+	b.arrive_brake = BOSS_ARRIVE_BRAKE
+	b.weave = 6.5 * m.weave
 	b.hit_base = m.hit_radius
-	b.vel = -sea_dir() * 12.0
+	b.vel = -sea_dir() * BOSS_ARRIVE_SPEED
 	add_child(b)
 	_birds.append(b)
 	_boss = b
-	world.hud.show_big("O albatroz grandão!", 3.0)
-	world.hud.show_message("Esse só desiste com três pedradas!", 4.0)
-	_voice(_call, b.pos, 4.0, 0.75)
+	_boss_furious = false
+	world.hud.show_big("O %s!" % BOSS_NAME, 3.5)
+	world.hud.show_message("O chefe dos albatrozes! Ele só desiste com %d pedradas!" % BOSS_HP, 4.5)
+	_boss_sounds()
+	_master_arrival.play()
+
+
+## Os sons do Albatroz Mestre (feitos na thread do _build_effects), prontos.
+func _boss_sounds() -> void:
+	if _boss_task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_boss_task)
+	_boss_task = -1
+	_master_arrival.stream = _boss_arrival_wav
+	var roars := AudioStreamRandomizer.new()
+	for w in _boss_roar_wavs:
+		roars.add_stream(-1, w)
+	_master_roar = roars
+
+
+func _exit_tree() -> void:
+	if _boss_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_boss_task)
+		_boss_task = -1
+
+
+## Um albatroz chamando: o comum com a voz dele, o Albatroz Mestre rugindo bem
+## mais alto.
+func _bird_call(b: Node3D, db: float) -> void:
+	if b == _boss and _master_roar:
+		_voice(_master_roar, b.pos, db + 5.0)
+	else:
+		_voice(_call, b.pos, db)
 
 
 func _update_birds(delta: float) -> void:
@@ -994,7 +1067,7 @@ func _update_birds(delta: float) -> void:
 	if _call_timer <= 0.0 and not _birds.is_empty():
 		_call_timer = randf_range(2.5, 6.0)
 		var b: Node3D = _birds[randi() % _birds.size()]
-		_voice(_call, b.pos, -2.0, 1.0 / b.size_mult)
+		_bird_call(b, -2.0)
 
 
 func _twig_delivered(b: Node3D) -> void:
@@ -1183,10 +1256,27 @@ func _hit_bird(b: Node3D, dir: Vector3) -> void:
 	_feathers.global_position = b.pos
 	_feathers.restart()
 	_thud.play()
-	_voice(_squawk, b.pos, 4.0, 1.0 / b.size_mult)
 	_hud.hit_marker()
-	if b == _boss and not scared:
-		world.hud.show_message("Acertou o grandão! Faltam %d pedradas." % b.hp, 2.5)
+	if b != _boss:
+		_voice(_squawk, b.pos, 4.0)
+		return
+	# o Albatroz Mestre grita mais grave e mais alto
+	_voice(_squawk, b.pos, 6.0, 0.72)
+	if scared:
+		world.hud.show_message("O %s desistiu!" % BOSS_NAME, 3.0)
+		return
+	var left := "Falta 1 pedrada." if b.hp == 1 else "Faltam %d pedradas." % b.hp
+	if b.hp <= BOSS_FURY_HP and not _boss_furious:
+		# furioso: mais rápido, ziguezagueando mais e mergulhando com menos espera
+		_boss_furious = true
+		b.speed *= BOSS_FURY
+		b.weave *= BOSS_FURY
+		world.hud.show_big("O %s ficou furioso!" % BOSS_NAME, 2.8)
+		world.hud.show_message("Cuidado, agora ele está mais rápido! " + left, 3.5)
+		if _master_roar:
+			_voice(_master_roar, b.pos, 4.0)
+	else:
+		world.hud.show_message("Acertou o %s! %s" % [BOSS_NAME, left], 2.5)
 
 
 # --- console ---
@@ -1255,4 +1345,8 @@ func status_lines() -> Array:
 		for k in counts:
 			parts.append("%d %s" % [counts[k], k])
 		out.append("Albatrozes: " + ", ".join(parts))
+	if is_instance_valid(_boss) and not _boss.is_scared():
+		out.append("%s: aguenta mais %d pedrada(s)%s" % [BOSS_NAME, _boss.hp, " · furioso" if _boss_furious else ""])
+	elif _boss_pending:
+		out.append("%s: vem depois dos outros desta onda" % BOSS_NAME)
 	return out

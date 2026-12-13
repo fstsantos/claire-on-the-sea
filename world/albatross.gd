@@ -18,7 +18,7 @@ const Species := preload("res://world/bird_species.gd")
 
 enum { ARRIVE, HOLD, ATTACK, HIT, FLEE }
 
-## Tamanho em relação à ficha (o albatroz comum; o grandão da 3ª onda é maior).
+## Tamanho em relação à ficha (o albatroz comum; o Albatroz Mestre da 3ª onda é maior).
 const SCALE := 1.7
 const DARK := Color(0.16, 0.16, 0.18)
 const WHITE := Color(0.95, 0.95, 0.93)
@@ -31,9 +31,12 @@ var meshes: Dictionary
 var mode := ARRIVE
 var pos := Vector3.ZERO
 var vel := Vector3.ZERO
-## Pedradas que ainda aguenta (o grandão aguenta 3).
+## Pedradas que ainda aguenta (o Albatroz Mestre aguenta mais).
 var hp := 1
 var size_mult := 1.0
+## Tamanho usado para a área de acerto (0: o mesmo size_mult). O Albatroz Mestre
+## tem a área menor que o corpo, para o tamanho não deixá-lo mais fácil.
+var hit_size := 0.0
 ## Raio da área em que a pedra acerta, em metros: hit_base (do modo da missão)
 ## vezes o tamanho.
 var hit_base := 1.3
@@ -47,6 +50,10 @@ var target := Vector3.ZERO
 var speed := 11.0
 ## Velocidade da chegada do mar até o slot (0: a mesma de `speed`).
 var arrive_speed := 0.0
+## Com arrive_brake > 0, nos últimos arrive_brake metros até o círculo dele a
+## velocidade cai de arrive_speed até `speed` (o Albatroz Mestre chega muito
+## rápido e, sem frear, passaria direto pelo farol).
+var arrive_brake := 0.0
 ## Zigue-zague do mergulho (metros), nas ondas mais difíceis.
 var weave := 0.0
 ## Tempo no modo atual; some (gone) depois de fugir para longe.
@@ -118,7 +125,7 @@ func _ready() -> void:
 	var sp := spec()
 	var m := meshes
 	scale = Vector3.ONE * SCALE * size_mult
-	hit_radius = hit_base * size_mult
+	hit_radius = hit_base * _hit_mult()
 	_seed = randf()
 	_phase = randf() * TAU
 	_flap_timer = randf_range(0.5, 3.0)
@@ -204,8 +211,12 @@ func carry(on: bool) -> void:
 ## hit_radius é maior: só os longe ficam mais fáceis, os que passam do lado dela
 ## não pegam a pedra que ela atirou em outro).
 func reach(eye: Vector3) -> float:
-	var body := 1.3 * size_mult
+	var body := 1.3 * _hit_mult()
 	return lerpf(body, maxf(hit_radius, body), clampf((pos.distance_to(eye) - 4.0) / 10.0, 0.0, 1.0))
+
+
+func _hit_mult() -> float:
+	return hit_size if hit_size > 0.0 else size_mult
 
 
 ## Espantado de vez: foge para o mar e some.
@@ -219,8 +230,8 @@ func scare() -> void:
 	set_mode(FLEE)
 
 
-## Pedrada: true se ele se assustou de vez (foge); o grandão só se assusta na
-## última, antes disso ele larga o graveto, dá uma cambalhota e volta a rondar.
+## Pedrada: true se ele se assustou de vez (foge); o Albatroz Mestre só se
+## assusta na última, antes disso ele larga o graveto, dá uma cambalhota e volta a rondar.
 func hit(from_dir: Vector3) -> bool:
 	hp -= 1
 	come_back = false
@@ -242,6 +253,8 @@ func update(delta: float, home: Vector3, away: Vector3) -> void:
 			turn = 1.2
 			if arrive_speed > 0.0:
 				spd = arrive_speed
+				if arrive_brake > 0.0:
+					spd = lerpf(speed, arrive_speed, clampf((want.length() - orbit_r) / arrive_brake, 0.0, 1.0))
 			if want.length() < orbit_r:
 				set_mode(HOLD)
 		HOLD:
