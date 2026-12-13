@@ -55,7 +55,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 | **Ctrl** | mergulhar |
 | **Roda do mouse** | aproximar ou afastar a câmera |
 | **Esc** | pausar (menu com Continuar, Opções, Sobre e Sair) |
-| **F11** | tela cheia |
+| **F11** | liga ou desliga a tela cheia (o jogo sempre abre em tela cheia) |
 | **'** (abaixo do Esc) ou **F1** | abrir e fechar o console |
 
 Debaixo d'água a Claire boia devagar para cima. Para ficar lá embaixo, segure **Ctrl**.

@@ -32,6 +32,9 @@ func _ready() -> void:
 	layer = 15
 	process_mode = Node.PROCESS_MODE_ALWAYS  # funciona com o jogo parado
 	_settings = Settings.load_values()
+	# o jogo sempre abre em tela cheia, seja qual for a opção salva (F11 ou o menu
+	# Opções trocam durante o jogo); nos testes (--no-capture) fica em janela
+	_settings.fullscreen = not OS.get_cmdline_user_args().has("--no-capture")
 	Settings.apply(_settings, world.player)
 
 	_build_menu()

@@ -6,7 +6,7 @@ const DEFAULTS := {
 	"volume": 0.8,
 	"sensitivity": 1.0,
 	"invert_y": false,
-	"fullscreen": false,
+	"fullscreen": true,
 }
 const BASE_SENSITIVITY := 0.004
 
