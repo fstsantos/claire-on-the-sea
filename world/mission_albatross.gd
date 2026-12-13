@@ -455,7 +455,14 @@ func _build_effects() -> void:
 	_call = AudioGen.albatross_call()
 	_squawk = AudioGen.albatross_squawk()
 	_snap = AudioStreamPlayer.new()
-	_snap.stream = AudioGen.slingshot_snap()
+	# várias versões do tiro, sorteadas (sem repetir a anterior), com a altura e o
+	# volume variando um pouco a cada vez
+	var shots := AudioStreamRandomizer.new()
+	for v in AudioGen.SLINGSHOT_VARIANTS:
+		shots.add_stream(-1, AudioGen.slingshot_snap(v))
+	shots.random_pitch = 1.06
+	shots.random_volume_offset_db = 1.5
+	_snap.stream = shots
 	_snap.volume_db = -6.0
 	add_child(_snap)
 	_thud = AudioStreamPlayer.new()

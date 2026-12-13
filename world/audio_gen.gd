@@ -649,19 +649,130 @@ static func dog_bark() -> AudioStreamWAV:
 	return _bird_wav(out, 0.8)
 
 
-## Estilingue: o elástico estalando (um "tóim" seco que cai) e o sopro da pedra saindo.
-static func slingshot_snap() -> AudioStreamWAV:
+## Filtro de estado variável (a forma "TPT", estável em qualquer frequência, que
+## pode mudar de afinação a cada amostra). step() devolve o passa-banda com ganho
+## 1 no centro; low e high ficam guardados depois de cada passo.
+class Svf:
+	const SR := 22050.0
+	var low := 0.0
+	var high := 0.0
+	var _k := 1.0
+	var _a1 := 0.0
+	var _a2 := 0.0
+	var _a3 := 0.0
+	var _ic1 := 0.0
+	var _ic2 := 0.0
+
+	func _init(hz: float, q: float) -> void:
+		tune(hz, q)
+
+	func tune(hz: float, q: float) -> void:
+		var g := tan(PI * minf(hz, SR * 0.45) / SR)
+		_k = 1.0 / q
+		_a1 = 1.0 / (1.0 + g * (g + _k))
+		_a2 = g * _a1
+		_a3 = g * _a2
+
+	func step(x: float) -> float:
+		var v3 := x - _ic2
+		var v1 := _a1 * _ic1 + _a2 * v3
+		var v2 := _ic2 + _a2 * _ic1 + _a3 * v3
+		_ic1 = 2.0 * v1 - _ic1
+		_ic2 = 2.0 * v2 - _ic2
+		low = v2
+		high = x - _k * v1 - v2
+		return v1 * _k
+
+
+## Quantas versões do tiro do estilingue existem (slingshot_snap(0..n-1)).
+const SLINGSHOT_VARIANTS := 5
+
+
+## Estilingue soltando, imitando o de verdade em vez de um tom: o elástico
+## estala na forquilha (um "tlac" seco, de borracha batendo em madeira), quica
+## mais umas vezes de leve enquanto treme ("fwap", o tremor grave da borracha) e
+## a pedra sai com um "fft" baixinho que vai sumindo. A forquilha ressoa como
+## madeira (notas desafinadas entre si, que morrem rápido) e a varanda devolve um
+## eco curtinho. Cada variante (variant) tem as batidas, a madeira e o tremor um
+## pouco diferentes, para os tiros não soarem todos iguais.
+static func slingshot_snap(variant := 0) -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 43
-	var out := _buffer(0.35)
-	var ph := 0.0
-	var hiss := 0.0
-	for i in out.size():
+	rng.seed = 4300 + variant * 17
+	var out := _buffer(0.5)
+	var n := out.size()
+
+	# as batidas do elástico: a primeira forte, depois quiques cada vez mais fracos
+	var hits: Array[Vector2] = [Vector2(0.0, 1.0)]
+	var at := rng.randf_range(0.009, 0.013)
+	var amp := rng.randf_range(0.32, 0.45)
+	for k in 3:
+		hits.append(Vector2(at, amp))
+		at += rng.randf_range(0.010, 0.017)
+		amp *= rng.randf_range(0.4, 0.6)
+	# a madeira da forquilha: três modos desafinados que morrem logo (a mão
+	# segurando abafa; mais longos, viram um "tonc" de xilofone)
+	var woods := [
+		Vector3(rng.randf_range(560.0, 700.0), 0.010, 0.45),
+		Vector3(rng.randf_range(1300.0, 1550.0), 0.006, 0.3),
+		Vector3(rng.randf_range(2200.0, 2600.0), 0.004, 0.2),
+	]
+	var crack := Svf.new(rng.randf_range(2300.0, 3200.0), 1.3)  # o estalo
+	var thump := Svf.new(rng.randf_range(120.0, 160.0), 4.0)    # o baque grave
+	var rubber := Svf.new(380.0, 0.8)                           # o "fwap"
+	var air := Svf.new(2400.0, 1.2)                             # a pedra saindo
+	var flutter := rng.randf_range(38.0, 52.0)  # o elástico tremendo, por segundo
+	var tumble := rng.randf_range(18.0, 30.0)   # a pedra girando
+	var air_start := rng.randf_range(0.004, 0.008)
+	var air_gain := rng.randf_range(0.16, 0.24)
+
+	for i in n:
 		var sec := float(i) / RATE
-		ph += TAU * lerpf(110.0, 260.0, exp(-sec * 30.0)) / RATE
-		hiss += (rng.randf_range(-1.0, 1.0) - hiss) * 0.35
-		out[i] = (sin(ph) * exp(-sec * 22.0) * 0.8 + hiss * exp(-sec * 14.0) * 0.6) * minf(sec / 0.002, 1.0)
-	return _bird_wav(out, 0.7)
+		var hit := 0.0
+		var wood := 0.0
+		for h in hits:
+			var dt := sec - h.x
+			if dt < 0.0 or dt > 0.06:
+				continue
+			hit += h.y * rng.randf_range(-1.0, 1.0) * exp(-dt / 0.0012)
+			for w in woods:
+				wood += h.y * w.z * sin(TAU * w.x * dt) * exp(-dt / w.y)
+		var noise := rng.randf_range(-1.0, 1.0)
+		var s := crack.step(hit) * 1.1 + hit * 0.2 + wood * 0.45
+		s += thump.step(hit) * 1.4
+		rubber.step(noise)
+		s += rubber.low * pow(absf(sin(PI * flutter * sec)), 3.0) * exp(-sec / 0.045) * minf(sec / 0.002, 1.0) * 1.3
+		var ad := sec - air_start
+		if ad > 0.0:
+			if i % 16 == 0:
+				air.tune(850.0 + 1900.0 * exp(-ad / 0.12), 1.2)
+			s += air.step(noise) * air_gain * (1.0 - exp(-ad / 0.012)) * exp(-ad / 0.1) \
+				* (1.0 + 0.25 * sin(TAU * tumble * sec))
+		out[i] = s
+
+	# eco curtinho da varanda (abafado) e um passa-baixa leve no fim, para a
+	# borda digital do ruído não chiar
+	var dry := out.duplicate()
+	var d1 := int(rng.randf_range(0.009, 0.013) * RATE)
+	var d2 := int(rng.randf_range(0.019, 0.027) * RATE)
+	var e1 := 0.0
+	var e2 := 0.0
+	var lp := 0.0
+	for i in n:
+		e1 += ((dry[i - d1] if i >= d1 else 0.0) - e1) * 0.35
+		e2 += ((dry[i - d2] if i >= d2 else 0.0) - e2) * 0.25
+		lp += (dry[i] + e1 * 0.22 + e2 * 0.12 - lp) * 0.75
+		out[i] = lp
+	# volume pela energia dos primeiros 150 ms (pelo pico, que é um grão de ruído
+	# do estalo, as versões saíam até 5 dB diferentes); o estalo que passar do
+	# limite é arredondado (tanh), como um microfone saturando de leve
+	var energy := 0.0
+	var span := int(0.15 * RATE)
+	for i in span:
+		energy += out[i] * out[i]
+	var gain := 0.09 / maxf(sqrt(energy / span), 0.0001)
+	for i in n:
+		out[i] = tanh(out[i] * gain * 1.1) / 1.1
+	return _wav(out, false)
 
 
 ## Pedra acertando: um "poc" abafado com penas chiando.
