@@ -616,6 +616,70 @@ static func booby_call() -> AudioStreamWAV:
 	return _bird_wav(out, 0.7)
 
 
+## Albatroz: um zurro rouco e anasalado, "ã-ã-ããã", subindo e descendo.
+static func albatross_call() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var out := _buffer(0.95)
+	_bird_note(out, rng, 0.0, 0.16, 300.0, 340.0, 1300.0, 650.0, 0.9, 0.25, 0.8)
+	_bird_note(out, rng, 0.19, 0.16, 320.0, 360.0, 1300.0, 650.0, 0.9, 0.25, 0.85)
+	_bird_note(out, rng, 0.39, 0.5, 360.0, 250.0, 1200.0, 700.0, 1.0, 0.3, 1.0)
+	return _bird_wav(out, 0.75)
+
+
+## Albatroz atingido: um grito curto e espantado, subindo.
+static func albatross_squawk() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var out := _buffer(0.45)
+	_bird_note(out, rng, 0.0, 0.4, 380.0, 620.0, 1600.0, 800.0, 1.0, 0.4, 1.0, 0.005)
+	return _bird_wav(out, 0.8)
+
+
+## Cebola latindo: "au-au", dois latidos curtos de cachorro médio, o segundo
+## um pouco mais grave, com um sopro rouco por baixo.
+static func dog_bark() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 51
+	var out := _buffer(0.5)
+	_bird_note(out, rng, 0.0, 0.15, 470.0, 340.0, 1000.0, 750.0, 0.7, 0.3, 1.0, 0.006)
+	_bird_note(out, rng, 0.012, 0.11, 235.0, 175.0, 520.0, 300.0, 0.5, 0.15, 0.45, 0.006)
+	_bird_note(out, rng, 0.24, 0.17, 430.0, 300.0, 950.0, 700.0, 0.7, 0.3, 0.9, 0.006)
+	_bird_note(out, rng, 0.252, 0.12, 215.0, 160.0, 500.0, 300.0, 0.5, 0.15, 0.4, 0.006)
+	return _bird_wav(out, 0.8)
+
+
+## Estilingue: o elástico estalando (um "tóim" seco que cai) e o sopro da pedra saindo.
+static func slingshot_snap() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 43
+	var out := _buffer(0.35)
+	var ph := 0.0
+	var hiss := 0.0
+	for i in out.size():
+		var sec := float(i) / RATE
+		ph += TAU * lerpf(110.0, 260.0, exp(-sec * 30.0)) / RATE
+		hiss += (rng.randf_range(-1.0, 1.0) - hiss) * 0.35
+		out[i] = (sin(ph) * exp(-sec * 22.0) * 0.8 + hiss * exp(-sec * 14.0) * 0.6) * minf(sec / 0.002, 1.0)
+	return _bird_wav(out, 0.7)
+
+
+## Pedra acertando: um "poc" abafado com penas chiando.
+static func stone_hit() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 44
+	var out := _buffer(0.4)
+	var ph := 0.0
+	var lp := 0.0
+	for i in out.size():
+		var sec := float(i) / RATE
+		ph += TAU * lerpf(140.0, 320.0, exp(-sec * 50.0)) / RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		lp += (noise - lp) * 0.3
+		out[i] = (sin(ph) * exp(-sec * 30.0) + lp * exp(-sec * 9.0) * 0.5) * minf(sec / 0.001, 1.0)
+	return _bird_wav(out, 0.8)
+
+
 ## Garça: um "craaac" grave e áspero.
 static func egret_call() -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()

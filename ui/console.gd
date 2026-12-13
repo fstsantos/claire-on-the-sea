@@ -224,9 +224,10 @@ func _reg(names: Array, fn: Callable, usage: String, about: String) -> void:
 
 func _register() -> void:
 	_reg(["ajuda", "help", "?"], _cmd_help, "/ajuda", "lista os comandos")
-	_reg(["status"], _cmd_status, "/status [mundo|claire|cebola|conchas|tubaroes|passaros|peixes|cenario]", "detalhe de todas as entidades do mundo")
+	_reg(["status"], _cmd_status, "/status [mundo|claire|cebola|missao|conchas|tubaroes|passaros|peixes|cenario]", "detalhe de todas as entidades do mundo")
 	_reg(["tp"], _cmd_tp, "/tp <x> <z> | <x> <y> <z> | cebola | concha [n] | tubarao [espécie] | passaro [espécie] | inicio | pier | ilhota | centro | casa | farol | cabine | paiol | varanda", "teleporta a Claire")
 	_reg(["canto-da-sereia", "canto"], _cmd_mermaid_song, "/canto-da-sereia [liga | desliga]", "marca no minimapa onde está a sereia (sem nada, liga ou desliga)")
+	_reg(["missao"], _cmd_mission, "/missao [iniciar | pular | onda <1-3> | fim-onda | facil | dificil | cancelar]", "missão dos albatrozes no farol (sem nada, mostra como está)")
 	_reg(["cebola"], _cmd_cebola, "/cebola [vem | senta]", "chama o Cebola para perto da Claire ou manda ele sentar e esperar")
 	_reg(["criar", "spawn"], _cmd_spawn, "/criar tubarao <espécie> [n] | passaro <espécie> [n] | concha [n] | cardume [n]", "cria entidades perto da Claire")
 	_reg(["remover", "remove"], _cmd_remove, "/remover tubaroes [espécie] | passaros [espécie] | conchas | peixes | tudo", "tira entidades do mundo")
@@ -308,6 +309,9 @@ func _cmd_status(a: Array[String]) -> void:
 		shown = true
 	if all or what.begins_with("cebola") or what.begins_with("cachorro"):
 		_status_cebola()
+		shown = true
+	if all or what.begins_with("miss"):
+		_status_mission()
 		shown = true
 	if all or what.begins_with("concha"):
 		_status_shells()
@@ -598,6 +602,65 @@ func _cmd_mermaid_song(a: Array[String]) -> void:
 	_ok("A sereia está cantando a %d m daqui, para o %s. A marca dela (a nota coral) está no minimapa%s." % [
 		int(Vector2(d.x, d.z).length()), _compass(d),
 		"" if not m.is_found else "; você já a encontrou"])
+
+
+func _cmd_mission(a: Array[String]) -> void:
+	var m: Node3D = world.mission
+	if m == null:
+		_err("A missão não está no mundo.")
+		return
+	var what := norm(a[0]) if a.size() > 0 else ""
+	match what:
+		"":
+			_status_mission()
+		"iniciar", "comecar", "start":
+			if m.state != m.AVAILABLE and m.state != m.DONE:
+				_err("A missão já está acontecendo (%s)." % m.state_name())
+				return
+			m.start()
+			_ok("Começou a missão \"%s\" (a cena no topo do farol; Esc pula)." % m.TITLE)
+		"pular", "skip":
+			if m.state != m.CUTSCENE:
+				_err("Não tem cena passando.")
+				return
+			m.skip_cutscene()
+			_ok("Cena pulada: onda 1.")
+		"onda":
+			var n := int(a[1]) if a.size() > 1 and a[1].is_valid_int() else 0
+			if n < 1 or n > m.WAVES.size():
+				_usage("missao")
+				return
+			m.jump_to_wave(n - 1)
+			_ok("Pulando para a onda %d." % n)
+		"fim-onda", "fimonda", "fim":
+			if m.state != m.PLAYING:
+				_err("Nenhuma onda em andamento.")
+				return
+			m.finish_wave()
+			_ok("Os albatrozes desta onda foram embora.")
+		"facil", "dificil":
+			m.set_difficulty(what)
+			if what == "facil":
+				_ok("Modo fácil: a pedra vai até o albatroz perto da mira, eles rondam mais perto e o Cebola late quando um vem para o ninho (8 gravetos).")
+			else:
+				_ok("Modo difícil: sem ajuda na mira, albatrozes longe e rápidos, ninho com 5 gravetos.")
+			if m.state in [m.PLAYING, m.BETWEEN, m.FAILED]:
+				_print("A onda %d recomeçou do zero." % (m.wave + 1))
+		"cancelar", "parar":
+			m.cancel()
+			_ok("Missão cancelada; ela voltou a ficar marcada no farol.")
+		_:
+			_usage("missao")
+
+
+func _status_mission() -> void:
+	_title("MISSÃO")
+	var m: Node3D = world.mission
+	if m == null:
+		_print("A missão não está no mundo.")
+		return
+	for line in m.status_lines():
+		_print(line)
 
 
 ## Direção no chão em pontos cardeais (o norte é o -z, como o "N" do minimapa).

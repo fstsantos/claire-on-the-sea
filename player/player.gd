@@ -46,6 +46,12 @@ var controls_locked := false
 var flying := false
 var speed_mult := 1.0
 var jump_mult := 1.0
+## Cena (cutscene): quem conduz a cena põe a Claire no lugar e vira o Model; aqui
+## os controles e a física ficam parados e ela só anda no ritmo de scripted_speed.
+var scripted := false
+var scripted_speed := 0.0
+## Mira da missão (estilingue): ela fica parada e vira para onde a câmera olha.
+var aiming := false
 
 var _air_time := 0.0
 var _jump_wanted := 0.0
@@ -54,6 +60,15 @@ var _vault_dir := Vector3.ZERO
 
 
 func _physics_process(delta: float) -> void:
+	if scripted:
+		velocity = Vector3.ZERO
+		model.animate(delta, scripted_speed, true, false, 0.0)
+		return
+	if aiming:
+		velocity = Vector3.ZERO
+		model.rotation.y = lerp_angle(model.rotation.y, camera_rig.rotation.y, minf(turn_speed * delta, 1.0))
+		model.animate(delta, 0.0, true, false, 0.0)
+		return
 	var input := Vector2.ZERO if controls_locked else Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := Basis(Vector3.UP, camera_rig.rotation.y) * Vector3(input.x, 0.0, input.y)
 	if direction.length_squared() > 1.0:

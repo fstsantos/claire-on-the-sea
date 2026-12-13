@@ -37,6 +37,8 @@ const HILL := Color(0.25, 0.37, 0.2)
 ## Marca da sereia: coral (do cabelo ruivo dela), contorno escuro e nota branca.
 const MARK := Color(0.95, 0.36, 0.26)
 const MARK_EDGE := Color(0.05, 0.06, 0.07)
+## Marca de missão: disco dourado com um "!".
+const QUEST := Color(1.0, 0.76, 0.18)
 ## Espessura do aro (a mesma do shader), em fração do raio.
 const RIM := 0.06
 
@@ -51,10 +53,9 @@ var _mat: ShaderMaterial
 var _arrow: Control
 var _north: Control
 var _radius := ZOOM_NEAR
-var _mark: Control
-## A marca está presa no aro (a sereia está fora do círculo) e a direção dela.
-var _mark_on_rim := false
-var _mark_dir := Vector2.UP
+## As marcas ("sereia" e "missao"): o Control de cada uma, se está presa no aro
+## (o lugar está fora do círculo) e para que lado fica.
+var _marks := {}
 var _mark_time := 0.0
 
 
@@ -176,37 +177,48 @@ func _ready() -> void:
 	TextStyle.apply(letter)
 	_north.add_child(letter)
 
-	# a sereia, por cima do mapa e embaixo da seta da Claire
-	_mark = Control.new()
-	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_mark.visible = false
-	_mark.draw.connect(_draw_mark)
-	add_child(_mark)
-	move_child(_mark, _arrow.get_index())
+	# a missão e a sereia, por cima do mapa e embaixo da seta da Claire
+	for kind in ["missao", "sereia"]:
+		var m := Control.new()
+		m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m.visible = false
+		m.draw.connect(_draw_mark.bind(kind))
+		add_child(m)
+		move_child(m, _arrow.get_index())
+		_marks[kind] = {"node": m, "on_rim": false, "dir": Vector2.UP}
 
 
-## Disco coral com uma nota de música e duas ondas de som saindo; no aro, uma
-## pontinha mostra para que lado ela está.
-func _draw_mark() -> void:
-	var waves := 9.0 if _mark_on_rim else 15.0
+## A sereia: disco coral com uma nota de música e duas ondas de som saindo. A
+## missão: disco dourado com um "!". No aro, uma pontinha mostra para que lado fica.
+func _draw_mark(kind: String) -> void:
+	var mk: Dictionary = _marks[kind]
+	var c: Control = mk.node
+	var col := MARK if kind == "sereia" else QUEST
+	var on_rim: bool = mk.on_rim
+	var waves := 9.0 if on_rim else 15.0
 	for i in 2:
 		var ph := fposmod(_mark_time * 0.7 + i * 0.5, 1.0)
-		_mark.draw_arc(Vector2.ZERO, 8.0 + ph * waves, 0.0, TAU, 40, Color(MARK, (1.0 - ph) * 0.85), 2.0, true)
-	if _mark_on_rim:
-		var d := _mark_dir
+		c.draw_arc(Vector2.ZERO, 8.0 + ph * waves, 0.0, TAU, 40, Color(col, (1.0 - ph) * 0.85), 2.0, true)
+	if on_rim:
+		var d: Vector2 = mk.dir
 		var side := Vector2(-d.y, d.x)
 		var tip := PackedVector2Array([d * 15.5, d * 6.0 + side * 6.5, d * 6.0 - side * 6.5])
-		_mark.draw_colored_polygon(tip, MARK_EDGE)
+		c.draw_colored_polygon(tip, MARK_EDGE)
 		tip = PackedVector2Array([d * 13.0, d * 6.0 + side * 4.8, d * 6.0 - side * 4.8])
-		_mark.draw_colored_polygon(tip, MARK)
-	_mark.draw_circle(Vector2(0, 1.2), 9.0, Color(0, 0, 0, 0.35))
-	_mark.draw_circle(Vector2.ZERO, 9.0, MARK_EDGE)
-	_mark.draw_circle(Vector2.ZERO, 7.5, MARK)
-	# nota de música
-	var white := Color(1.0, 0.98, 0.94)
-	_mark.draw_circle(Vector2(-1.4, 2.6), 2.3, white)
-	_mark.draw_line(Vector2(0.7, 2.6), Vector2(0.7, -4.6), white, 1.5, true)
-	_mark.draw_line(Vector2(0.7, -4.6), Vector2(3.6, -2.4), white, 1.5, true)
+		c.draw_colored_polygon(tip, col)
+	c.draw_circle(Vector2(0, 1.2), 9.0, Color(0, 0, 0, 0.35))
+	c.draw_circle(Vector2.ZERO, 9.0, MARK_EDGE)
+	c.draw_circle(Vector2.ZERO, 7.5, col)
+	if kind == "sereia":
+		# nota de música
+		var white := Color(1.0, 0.98, 0.94)
+		c.draw_circle(Vector2(-1.4, 2.6), 2.3, white)
+		c.draw_line(Vector2(0.7, 2.6), Vector2(0.7, -4.6), white, 1.5, true)
+		c.draw_line(Vector2(0.7, -4.6), Vector2(3.6, -2.4), white, 1.5, true)
+	else:
+		# "!"
+		c.draw_line(Vector2(0, -4.8), Vector2(0, 1.2), MARK_EDGE, 2.6, true)
+		c.draw_circle(Vector2(0, 4.0), 1.5, MARK_EDGE)
 
 
 func _draw_arrow() -> void:
@@ -244,18 +256,23 @@ func _process(delta: float) -> void:
 	var dir := Vector2(sin(cam_yaw), -cos(cam_yaw))
 	_north.position = Vector2(r, r) + dir * r * 0.97 - _north.size * 0.5
 
-	_update_mark(delta, cam_yaw, player.global_position)
-
-
-## Põe a marca da sereia no minimapa, com o mesmo giro e zoom do mapa
-## (o inverso da conta do minimap.gdshader).
-func _update_mark(delta: float, cam_yaw: float, at: Vector3) -> void:
-	var mermaid: Node3D = world.mermaid
-	_mark.visible = show_mermaid and mermaid != null
-	if not _mark.visible:
-		return
 	_mark_time += delta
-	var d := Vector2(mermaid.global_position.x - at.x, mermaid.global_position.z - at.z)
+	var mermaid: Node3D = world.mermaid
+	_update_mark("sereia", show_mermaid and mermaid != null, mermaid.global_position if mermaid else Vector3.ZERO, cam_yaw, player.global_position)
+	var mission: Node = world.get("mission")
+	var quest: bool = mission != null and mission.marker_visible()
+	_update_mark("missao", quest, mission.marker_position() if quest else Vector3.ZERO, cam_yaw, player.global_position)
+
+
+## Põe uma marca no minimapa, com o mesmo giro e zoom do mapa
+## (o inverso da conta do minimap.gdshader).
+func _update_mark(kind: String, on: bool, target: Vector3, cam_yaw: float, at: Vector3) -> void:
+	var mk: Dictionary = _marks[kind]
+	var c: Control = mk.node
+	c.visible = on
+	if not on:
+		return
+	var d := Vector2(target.x - at.x, target.z - at.z)
 	var right := Vector2(cos(cam_yaw), -sin(cam_yaw))
 	var fwd := Vector2(-sin(cam_yaw), -cos(cam_yaw))
 	var r_in := 1.0 - RIM
@@ -263,9 +280,9 @@ func _update_mark(delta: float, cam_yaw: float, at: Vector3) -> void:
 	var p := Vector2(d.dot(right), -d.dot(fwd)) * (r_in / _radius)
 	var r := DIAMETER * 0.5
 	var limit := r_in - 11.0 / r
-	_mark_on_rim = p.length() > limit
-	if _mark_on_rim:
-		_mark_dir = p.normalized()
-		p = _mark_dir * limit
-	_mark.position = Vector2(r, r) + p * r
-	_mark.queue_redraw()
+	mk.on_rim = p.length() > limit
+	if mk.on_rim:
+		mk.dir = p.normalized()
+		p = mk.dir * limit
+	c.position = Vector2(r, r) + p * r
+	c.queue_redraw()

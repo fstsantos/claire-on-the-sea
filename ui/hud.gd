@@ -15,6 +15,8 @@ var _big_age := 0.0
 var _overlay: ColorRect
 ## A dica de controles só aparece depois da abertura (show_hint).
 var _hint_time := 0.0
+## Esconde a dica de controles (na missão do farol, onde WASD e companhia não valem).
+var hide_hint := false
 var _message_time := 0.0
 
 
@@ -122,7 +124,10 @@ func set_underwater(value: bool) -> void:
 
 func _process(delta: float) -> void:
 	_hint_time -= delta
-	_hint.modulate.a = clampf(_hint_time, 0.0, 1.0)
+	if hide_hint:
+		_hint.modulate.a = move_toward(_hint.modulate.a, 0.0, delta * 4.0)
+	else:
+		_hint.modulate.a = clampf(_hint_time, 0.0, 1.0)
 	_message_time -= delta
 	_message.modulate.a = move_toward(_message.modulate.a, 1.0 if _message_time > 0.0 else 0.0, delta * 2.0)
 	_big_time -= delta

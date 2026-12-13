@@ -46,6 +46,12 @@ var state := "parado"
 var on_trail := false
 ## /cebola senta: fica sentado até a Claire se afastar.
 var stay := false
+## Cena (cutscene) e missão: quem conduz põe ele no lugar e vira o Model; aqui ele
+## só anima (andando a scripted_speed, sentado ou não) e olha para scripted_look.
+var scripted := false
+var scripted_speed := 0.0
+var scripted_sit := false
+var scripted_look := Vector3.INF
 
 var _heading := 0.0
 var _trail: Array[Vector3] = []
@@ -103,6 +109,16 @@ func _physics_process(delta: float) -> void:
 	if player == null or world == null:
 		return
 	var ppos := player.global_position
+	if scripted:
+		velocity = Vector3.ZERO
+		_last_ppos = ppos
+		_trail.clear()
+		_route = Vector3.INF
+		sitting = scripted_sit
+		var look := scripted_look if scripted_look.is_finite() else ppos + Vector3.UP * 1.1
+		model.animate(delta, scripted_speed, true, false, 0.0, scripted_sit, look, 0.9)
+		state = "sentado" if scripted_sit else ("andando" if scripted_speed > 0.3 else "parado")
+		return
 	# ela mudou de lugar de uma vez (console): o rastro velho não serve mais e,
 	# se ela foi para longe, ele vai junto
 	if _last_ppos.is_finite() and ppos.distance_to(_last_ppos) > 4.0:

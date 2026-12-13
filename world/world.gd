@@ -17,6 +17,7 @@ const Console := preload("res://ui/console.gd")
 const PauseMenu := preload("res://ui/pause_menu.gd")
 const Opening := preload("res://ui/opening.gd")
 const Minimap := preload("res://ui/minimap.gd")
+const MissionAlbatross := preload("res://world/mission_albatross.gd")
 const PlayerScene := preload("res://player/player.tscn")
 const CebolaScript := preload("res://player/cebola.gd")
 const WaterShader := preload("res://world/water.gdshader")
@@ -47,6 +48,8 @@ var player: CharacterBody3D
 var cebola: CharacterBody3D
 var hud: CanvasLayer
 var minimap: Control
+## Missão "Albatrozes no Farol" (mission_albatross.gd).
+var mission: Node3D
 var env: Environment
 
 var sharks: Node3D
@@ -197,6 +200,12 @@ func _ready() -> void:
 	var pause_menu := PauseMenu.new()
 	pause_menu.world = self
 	add_child(pause_menu)
+
+	# missão do farol (depois do console e do menu: o Esc da cena chega nela primeiro)
+	mission = MissionAlbatross.new()
+	mission.name = "MissaoAlbatrozes"
+	mission.world = self
+	add_child(mission)
 
 	# abertura: tela clareando, a frase no meio e a música
 	WorkerThreadPool.wait_for_task_completion(theme_task)
@@ -1027,6 +1036,7 @@ func _on_shell_collected(_shell: Area3D) -> void:
 func _on_opening_finished() -> void:
 	hud.show_message("Explore a ilha e encontre as %d conchas" % shells_total, 6.0)
 	hud.show_hint()
+	mission.announce()
 
 
 func _on_mermaid_found() -> void:

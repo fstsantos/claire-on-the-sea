@@ -41,6 +41,10 @@ var _legs := []  # [{hip: Node3D, knee: Node3D}] esquerda (x<0 na malha), direit
 var _phase := 0.0
 var _time := 0.0
 var _was_swimming := false
+## Mira do estilingue: aim vai de 0 (solta) a 1 (os dois braços esticados à
+## frente segurando o estilingue); aim_pitch é o quanto ela mira para cima (rad).
+var aim := 0.0
+var aim_pitch := 0.0
 
 
 func _ready() -> void:
@@ -308,6 +312,45 @@ func _hips_offset(y: float, k: float) -> void:
 
 ## speed: velocidade horizontal em m/s. vertical_speed: usada no pulo e no mergulho.
 func animate(delta: float, speed: float, on_floor: bool, swimming: bool, vertical_speed: float) -> void:
+	_pose(delta, speed, on_floor, swimming, vertical_speed)
+	if aim > 0.001:
+		_aim_pose(delta)
+
+
+## Do ombro ao meio da mão, em unidades da malha.
+const ARM_LEN := 0.82
+## Onde ela segura o estilingue (unidades da malha, a partir do meio dos ombros):
+## para a direita dela (o -x da malha), para aparecer ao lado da cabeça na mira.
+const AIM_HOLD := Vector3(-0.2, -0.02, 0.0)
+
+
+## Segurando o estilingue: os dois braços esticados à frente, as mãos juntas
+## (cada braço apontado para o mesmo ponto), subindo e descendo com a mira; a
+## cabeça acompanha um pouco. A malha olha para +z (o Model gira 180°).
+func _aim_pose(_delta: float) -> void:
+	var k := clampf(aim, 0.0, 1.0)
+	var sh_l := _skeleton.get_bone_global_rest(B_ARM_L).origin
+	var sh_r := _skeleton.get_bone_global_rest(B_ARM_R).origin
+	var mid := (sh_l + sh_r) * 0.5 + AIM_HOLD
+	# o braço mais longe (o esquerdo dela, cruzando o corpo) chega no ponto; a mão
+	# direita fica um pouco mais à frente: ela segura a forquilha e a esquerda puxa
+	var far := absf(sh_r.x - sh_l.x) * 0.5 + absf(AIM_HOLD.x)
+	var reach := sqrt(maxf(ARM_LEN * ARM_LEN - far * far, 0.01))
+	var p := clampf(aim_pitch, -0.6, 1.0)
+	var target := mid + Vector3(0.0, sin(p), cos(p)) * reach
+	for b in [B_ARM_L, B_ARM_R]:
+		var sh := _skeleton.get_bone_global_rest(b).origin
+		_bone(b, Quaternion(Vector3.DOWN, (target - sh).normalized()), k)
+	_bone(B_HEAD, Quaternion(Vector3.RIGHT, -p * 0.45), k * 0.7)
+
+
+## Onde está a mão (meio da palma) agora, no mundo: 0 = esquerda da malha, 1 = direita.
+func hand_position(i: int) -> Vector3:
+	var b := B_ARM_L if i == 0 else B_ARM_R
+	return _skeleton.global_transform * (_skeleton.get_bone_global_pose(b) * Vector3(0.0, -ARM_LEN, 0.0))
+
+
+func _pose(delta: float, speed: float, on_floor: bool, swimming: bool, vertical_speed: float) -> void:
 	_time += delta
 	var k := 1.0 - exp(-10.0 * delta)
 	if swimming:

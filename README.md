@@ -27,6 +27,32 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
   - **Abandonado há muito tempo**: os três andares têm **teias de aranha** velhas e empoeiradas nos cantos do teto, embaixo dos degraus, nas janelinhas, no corrimão, na luminária, entre os raios do timão, na corda da rede e presas nos barris e baús, com fios soltos balançando no ar e uma **aranhazinha** por andar que desce e sobe no fio. Tem pó em cima de todos os móveis e acumulado no chão junto da parede, grãos de pó flutuando no ar, umidade escorrida embaixo das janelas, mofo no rodapé, reboco caído mostrando os tijolos, manchas de goteira no teto, folhas secas e areia que o vento trouxe pela porta, cogumelos num canto úmido, um ninho abandonado numa janelinha, tocos de vela derretidos, uma ampulheta parada, páginas do diário caídas no chão, uma garrafa quebrada e um buraco de rato.
 
   Garrafas esquecidas aparecem também em alguns degraus. Quando a Claire passa da porta para dentro, entra devagar uma **música de pirata** de fundo, feita só para o jogo e gerada por código: steel drum, flauta, marimba, baixo de reggae, órgão e bongôs em lá menor, com um eco de sala de pedra. Ela toca em todos os andares e na sala da lanterna, e some aos poucos quando a Claire sai para a varanda ou para a praia. Lá em cima fica a sala da lanterna, com a lente girando, e uma porta para a varanda circular com guarda-corpo, onde dá para andar em volta e ver a ilha toda. Pulando de frente para o guarda-corpo, a Claire passa por cima dele e despenca lá de cima até a areia. Quando o sol se põe, o farol acende os fachos e eles giram sobre o mar.
+- **Missão "Albatrozes no Farol"**: um **"!" dourado** no minimapa marca o farol desde o começo do jogo. Quando a Claire sobe o último lance da escada, começa uma **cena**, com faixas pretas de cinema (Esc ou Enter pula):
+  - ela termina de subir com o Cebola logo atrás;
+  - os dois atravessam a sala da lanterna e saem na varanda, onde o Cebola senta ao lado dela;
+  - por cima do ombro dela aparece um bando de **albatrozes-de-sobrancelha-negra** chegando do mar ("Albatrozes à vista!"). Eles querem fazer ninho no farol.
+
+  Aí a Claire pega o **estilingue** e começa o **mini-jogo, em 3 ondas**. Ela fica parada na varanda, de frente para o mar, e a barra de dicas de controles de baixo some enquanto a missão dura:
+  - **o mouse mira** e a câmera troca de ombro quando ela vira muito para a esquerda;
+  - **clique ou Espaço atira** uma pedra;
+  - **o botão direito aproxima** a vista.
+
+  Os albatrozes rondam o farol planando. De tempos em tempos um mergulha com um **graveto** no bico até o **ninho** que eles começam no corrimão, à direita dela. Uma pedrada espanta o albatroz: voam penas, ele grita, larga o graveto e foge para o mar. Se o ninho ficar pronto, a Claire desmancha o ninho e a onda inteira recomeça. As ondas são estas:
+  - **1ª onda**: 5 albatrozes, um mergulhando por vez;
+  - **2ª onda**: 8 albatrozes, dois de cada vez, mais rápidos e fazendo zigue-zague;
+  - **3ª onda**: 10 albatrozes, três de cada vez, e no fim o **albatroz grandão**, que só desiste na terceira pedrada.
+
+  O jogo tem **dois modos**:
+  - **Fácil** (o padrão, pensado para uma criança de uns 8 anos):
+    - a pedra é rápida e quase não cai, mas o estilingue tem **alcance de uns 45 m**: passando disso, a pedra perde a força e cai no mar;
+    - quando a mira passa bem perto de um albatroz (até 1,5 m dele) que esteja a até uns 25 m, ela fica **dourada** e a pedra vai sozinha até ele, mirando onde ele vai estar. Clicar sem mirar não adianta;
+    - dá para atirar a cada 0,7 s;
+    - os albatrozes rondam mais perto e mais devagar, e são um pouco mais fáceis de acertar que no difícil;
+    - o que vai mergulhar no ninho **brilha dourado** e ganha um **anel** na tela, ou uma **seta** na borda se estiver fora dela, e o **Cebola levanta e late** avisando;
+    - o ninho fica pronto com **8 gravetos**, e o albatroz que entrega um graveto volta para o bando e depois traz outro: só a pedrada espanta de vez.
+  - **Difícil** (`/missao dificil`): o jeito original, sem nenhuma ajuda. A pedra é mais lenta e cai, então é preciso mirar à frente do albatroz e um pouco acima. Eles rondam mais longe e mais rápido, e o ninho fica pronto com **5 gravetos**.
+
+  Uma pedra que voa deixa um rastro claro. O quadro no canto de cima à direita mostra a onda, quantos albatrozes faltam e os gravetos do ninho. Depois da 3ª onda aparece **"Missão cumprida!"**, com o número de pedradas e acertos, e a Claire volta a andar livre.
 - **20 conchas para coletar**, marcadas por fachos de luz. Cada uma toca um sininho.
 - **O mar** com ondas, maré, espuma e mergulho. Embaixo d'água há corais, algas e cardumes de peixes coloridos.
 - **Tubarões mansos** de 7 espécies, que só estão passeando.
@@ -68,8 +94,9 @@ Aperte **'** para abrir o console e digite os comandos com ou sem a barra (`/aju
 | Comando | O que faz |
 |---|---|
 | `/ajuda` | lista os comandos |
-| `/status [mundo\|claire\|cebola\|conchas\|tubaroes\|passaros\|peixes\|cenario]` | mostra detalhes do mundo (`/status garca` mostra só uma espécie de pássaro) |
+| `/status [mundo\|claire\|cebola\|missao\|conchas\|tubaroes\|passaros\|peixes\|cenario]` | mostra detalhes do mundo (`/status garca` mostra só uma espécie de pássaro) |
 | `/tp inicio \| pier \| ilhota \| centro \| casa \| farol \| cabine \| paiol \| varanda \| cebola` | leva a Claire para um lugar (ou para perto do Cebola) |
+| `/missao [iniciar \| pular \| onda <1-3> \| fim-onda \| facil \| dificil \| cancelar]` | missão dos albatrozes: começa (com a cena), pula a cena, vai direto para uma onda, espanta todos da onda atual, troca o modo (no meio do jogo a onda recomeça) ou cancela (ela volta a ficar marcada no farol e recomeça quando a Claire sair do topo e subir de novo); sem nada, mostra como está |
 | `/canto-da-sereia [liga \| desliga]` | marca no minimapa onde está a sereia (uma nota coral; quando ela está longe, a nota fica na borda apontando para ela) |
 | `/cebola [vem \| senta]` | chama o Cebola para perto da Claire, ou manda ele sentar e esperar (ele volta a seguir quando ela se afasta) |
 | `/tp <x> <z>` ou `/tp concha [n]` ou `/tp tubarao [espécie]` ou `/tp passaro [espécie]` | leva a Claire para uma posição, concha, tubarão ou pássaro |
@@ -142,6 +169,8 @@ world/      a ilha, o mar, o céu, os bichos, as casas e os sons
   lighthouse.gd     o farol (escada caracol, lanterna e varanda)
   lighthouse_interior.gd  o esconderijo pirata dentro do farol (móveis, tesouro, papagaio)
   lighthouse_decay.gd     o farol abandonado: teias, aranhas, pó, mofo, umidade e coisas largadas
+  mission_albatross.gd    a missão do farol: a cena, as ondas, o estilingue, as pedras e o ninho
+  albatross.gd      o albatroz da missão (a ficha do gaivotão mudada) e o jeito dele voar
   sharks.gd         os tubarões
   birds.gd          os pássaros: como cada espécie voa, pousa, come e dorme
   bird_species.gd   a ficha de cada espécie (forma, cores, asas, jeito de voar)
@@ -162,6 +191,7 @@ player/     a Claire e o Cebola
                     animações (passo, trote, galope, sentar, pular, nadar) por código
   claire/           os modelos 3D (Claire, Cebola, carranca) e as fotos de referência
 ui/         a tela (contador de conchas, mensagens), o minimapa (minimap.gd),
+            a tela da missão (mission_hud.gd: faixas de cinema, mira, quadro da onda e anéis/setas do mergulho),
             o logo do Pereira Games (splash.gd + splash.tscn, a primeira cena;
             pereira-games-logo.jpeg e o brilho em logo.gdshader), a abertura (opening.gd), o console, o menu de pausa (pause_menu.gd),
             as opções salvas (settings.gd) e a letra dos textos
