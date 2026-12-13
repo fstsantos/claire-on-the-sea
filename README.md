@@ -38,7 +38,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
   - **clique ou Espaço atira** uma pedra;
   - **o botão direito aproxima** a vista.
 
-  Os albatrozes rondam o farol planando. De tempos em tempos um mergulha com um **graveto** no bico até o **ninho** que eles começam no corrimão, à direita dela. Uma pedrada espanta o albatroz: voam penas, ele grita, larga o graveto e foge para o mar. Se o ninho ficar pronto, a Claire desmancha o ninho e a onda inteira recomeça. As ondas são estas:
+  Os albatrozes rondam o farol planando. De tempos em tempos um mergulha com um **graveto** no bico até o **ninho** que eles começam no corrimão, à direita dela. Uma pedrada espanta o albatroz: voa um punhado de penas (penas curvas com haste e barbas, quase todas brancas e algumas cinzentas ou escuras, e penugem fofa) que rodopiam, descem balançando como folha, vão com a brisa e se desfazem; o Albatroz Mestre solta mais e maiores. Ele grita, larga o graveto e foge para o mar. Se o ninho ficar pronto, a Claire desmancha o ninho e a onda inteira recomeça. As ondas são estas:
   - **1ª onda**: 5 albatrozes, um mergulhando por vez;
   - **2ª onda**: 8 albatrozes, dois de cada vez, mais rápidos e fazendo zigue-zague;
   - **3ª onda**: 10 albatrozes, três de cada vez, e no fim o chefe, o **Albatroz Mestre**: bem maior que os outros, chega com tambores e um rugido, só desiste na quinta pedrada e, nas duas últimas, fica furioso (mais rápido, ziguezagueando mais e mergulhando com menos espera).

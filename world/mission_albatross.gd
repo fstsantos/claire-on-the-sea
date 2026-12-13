@@ -29,6 +29,7 @@ extends Node3D
 
 const Albatross := preload("res://world/albatross.gd")
 const AudioGen := preload("res://world/audio_gen.gd")
+const Feathers := preload("res://world/feathers.gd")
 const LH := preload("res://world/lighthouse.gd")
 const MissionHud := preload("res://ui/mission_hud.gd")
 
@@ -159,7 +160,7 @@ var _pouch: Node3D
 var _bands: Array[MeshInstance3D] = []
 var _prongs: Array[Vector3] = []
 var _stone_mesh: SphereMesh
-var _feathers: CPUParticles3D
+var _feather_res: Dictionary
 var _nest_node: Node3D
 var _twig_mat: StandardMaterial3D
 var _snap: AudioStreamPlayer
@@ -454,33 +455,8 @@ func _clear_nest() -> void:
 
 
 func _build_effects() -> void:
-	_feathers = CPUParticles3D.new()
-	_feathers.emitting = false
-	_feathers.one_shot = true
-	_feathers.amount = 40
-	_feathers.lifetime = 2.2
-	_feathers.explosiveness = 0.95
-	_feathers.spread = 180.0
-	_feathers.initial_velocity_min = 3.0
-	_feathers.initial_velocity_max = 8.0
-	_feathers.gravity = Vector3(0, -1.6, 0)
-	_feathers.damping_min = 1.5
-	_feathers.damping_max = 3.0
-	_feathers.angular_velocity_min = -360.0
-	_feathers.angular_velocity_max = 360.0
-	_feathers.scale_amount_min = 0.6
-	_feathers.scale_amount_max = 1.3
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.4, 0.13)
-	var fm := StandardMaterial3D.new()
-	fm.albedo_color = Color(0.97, 0.97, 0.95)
-	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	quad.material = fm
-	_feathers.mesh = quad
-	_feathers.color = Color(1, 1, 1)
-	add_child(_feathers)
+	# as penas que voam a cada pedrada (world/feathers.gd)
+	_feather_res = Feathers.make_shared()
 	# várias versões de cada voz, sorteadas sem repetir a anterior (a altura já
 	# varia em _voice)
 	var calls := AudioStreamRandomizer.new()
@@ -1249,12 +1225,15 @@ func _seg_dist(p: Vector3, a: Vector3, b: Vector3) -> float:
 func _hit_bird(b: Node3D, dir: Vector3) -> void:
 	hits += 1
 	var scared: bool = b.hit(dir)
-	# penas menores quando o acerto é perto da câmera (senão tampam a tela)
-	var near := clampf(b.pos.distance_to(_player.camera_rig.camera.global_position) / 14.0, 0.3, 1.0)
-	_feathers.scale_amount_min = 0.6 * near
-	_feathers.scale_amount_max = 1.3 * near
-	_feathers.global_position = b.pos
-	_feathers.restart()
+	# um punhado de penas por pedrada (o Albatroz Mestre solta mais e maiores);
+	# menores quando o acerto é perto da câmera (senão tampam a tela) e maiores
+	# quando é longe (a uns 25 m, quase o dobro), senão nem se veem
+	var near := clampf(b.pos.distance_to(_player.camera_rig.camera.global_position) / 14.0, 0.3, 1.8)
+	var big: float = b.size_mult
+	var puff := Feathers.new()
+	puff.res = _feather_res
+	puff.setup(b.pos, dir, int(22.0 + 10.0 * big), 0.34 * sqrt(big) * near)
+	add_child(puff)
 	_thud.play()
 	_hud.hit_marker()
 	if b != _boss:
