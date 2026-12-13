@@ -4,6 +4,10 @@ extends Control
 ## a Claire apontando para onde ela está virada e o "N" corre pela borda
 ## marcando o norte. Afasta o zoom quando ela corre, voa ou sobe no farol.
 ##
+## O /canto-da-sereia liga a marca da sereia: um disco coral com uma nota de
+## música e ondas de som saindo dele. Se ela está fora do círculo (a casa dela
+## fica a mais de 245 m do centro), a marca fica no aro, apontando para ela.
+##
 ## O desenho do mapa é feito uma vez só, em bake() (pode rodar numa thread):
 ## mar com a cor mudando com a fundura, espuma na beira, areia, capim, morros
 ## com sombra de relevo, e as construções (píer, cabana, farol) por cima.
@@ -30,16 +34,28 @@ const FOAM := Color(0.78, 0.88, 0.85)
 const SAND := Color(0.82, 0.74, 0.55)
 const GRASS := Color(0.37, 0.5, 0.27)
 const HILL := Color(0.25, 0.37, 0.2)
+## Marca da sereia: coral (do cabelo ruivo dela), contorno escuro e nota branca.
+const MARK := Color(0.95, 0.36, 0.26)
+const MARK_EDGE := Color(0.05, 0.06, 0.07)
+## Espessura do aro (a mesma do shader), em fração do raio.
+const RIM := 0.06
 
 ## O mundo (world.gd): de onde vêm a Claire e a câmera.
 var world: Node3D
 ## Imagem feita por bake().
 var map_image: Image
+## Mostra onde está a sereia (/canto-da-sereia).
+var show_mermaid := false
 
 var _mat: ShaderMaterial
 var _arrow: Control
 var _north: Control
 var _radius := ZOOM_NEAR
+var _mark: Control
+## A marca está presa no aro (a sereia está fora do círculo) e a direção dela.
+var _mark_on_rim := false
+var _mark_dir := Vector2.UP
+var _mark_time := 0.0
 
 
 ## Desenha o mapa. `shapes` são as construções vistas de cima, na ordem em que
@@ -160,6 +176,38 @@ func _ready() -> void:
 	TextStyle.apply(letter)
 	_north.add_child(letter)
 
+	# a sereia, por cima do mapa e embaixo da seta da Claire
+	_mark = Control.new()
+	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mark.visible = false
+	_mark.draw.connect(_draw_mark)
+	add_child(_mark)
+	move_child(_mark, _arrow.get_index())
+
+
+## Disco coral com uma nota de música e duas ondas de som saindo; no aro, uma
+## pontinha mostra para que lado ela está.
+func _draw_mark() -> void:
+	var waves := 9.0 if _mark_on_rim else 15.0
+	for i in 2:
+		var ph := fposmod(_mark_time * 0.7 + i * 0.5, 1.0)
+		_mark.draw_arc(Vector2.ZERO, 8.0 + ph * waves, 0.0, TAU, 40, Color(MARK, (1.0 - ph) * 0.85), 2.0, true)
+	if _mark_on_rim:
+		var d := _mark_dir
+		var side := Vector2(-d.y, d.x)
+		var tip := PackedVector2Array([d * 15.5, d * 6.0 + side * 6.5, d * 6.0 - side * 6.5])
+		_mark.draw_colored_polygon(tip, MARK_EDGE)
+		tip = PackedVector2Array([d * 13.0, d * 6.0 + side * 4.8, d * 6.0 - side * 4.8])
+		_mark.draw_colored_polygon(tip, MARK)
+	_mark.draw_circle(Vector2(0, 1.2), 9.0, Color(0, 0, 0, 0.35))
+	_mark.draw_circle(Vector2.ZERO, 9.0, MARK_EDGE)
+	_mark.draw_circle(Vector2.ZERO, 7.5, MARK)
+	# nota de música
+	var white := Color(1.0, 0.98, 0.94)
+	_mark.draw_circle(Vector2(-1.4, 2.6), 2.3, white)
+	_mark.draw_line(Vector2(0.7, 2.6), Vector2(0.7, -4.6), white, 1.5, true)
+	_mark.draw_line(Vector2(0.7, -4.6), Vector2(3.6, -2.4), white, 1.5, true)
+
 
 func _draw_arrow() -> void:
 	var pts := PackedVector2Array([Vector2(0, -11), Vector2(8.5, 9), Vector2(0, 4.5), Vector2(-8.5, 9)])
@@ -195,3 +243,29 @@ func _process(delta: float) -> void:
 	var r := DIAMETER * 0.5
 	var dir := Vector2(sin(cam_yaw), -cos(cam_yaw))
 	_north.position = Vector2(r, r) + dir * r * 0.97 - _north.size * 0.5
+
+	_update_mark(delta, cam_yaw, player.global_position)
+
+
+## Põe a marca da sereia no minimapa, com o mesmo giro e zoom do mapa
+## (o inverso da conta do minimap.gdshader).
+func _update_mark(delta: float, cam_yaw: float, at: Vector3) -> void:
+	var mermaid: Node3D = world.mermaid
+	_mark.visible = show_mermaid and mermaid != null
+	if not _mark.visible:
+		return
+	_mark_time += delta
+	var d := Vector2(mermaid.global_position.x - at.x, mermaid.global_position.z - at.z)
+	var right := Vector2(cos(cam_yaw), -sin(cam_yaw))
+	var fwd := Vector2(-sin(cam_yaw), -cos(cam_yaw))
+	var r_in := 1.0 - RIM
+	# p: posição no círculo, de -1 a 1 (y para baixo)
+	var p := Vector2(d.dot(right), -d.dot(fwd)) * (r_in / _radius)
+	var r := DIAMETER * 0.5
+	var limit := r_in - 11.0 / r
+	_mark_on_rim = p.length() > limit
+	if _mark_on_rim:
+		_mark_dir = p.normalized()
+		p = _mark_dir * limit
+	_mark.position = Vector2(r, r) + p * r
+	_mark.queue_redraw()

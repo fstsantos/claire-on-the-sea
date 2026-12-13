@@ -70,6 +70,7 @@ Aperte **'** para abrir o console e digite os comandos com ou sem a barra (`/aju
 | `/ajuda` | lista os comandos |
 | `/status [mundo\|claire\|cebola\|conchas\|tubaroes\|passaros\|peixes\|cenario]` | mostra detalhes do mundo (`/status garca` mostra só uma espécie de pássaro) |
 | `/tp inicio \| pier \| ilhota \| centro \| casa \| farol \| cabine \| paiol \| varanda \| cebola` | leva a Claire para um lugar (ou para perto do Cebola) |
+| `/canto-da-sereia [liga \| desliga]` | marca no minimapa onde está a sereia (uma nota coral; quando ela está longe, a nota fica na borda apontando para ela) |
 | `/cebola [vem \| senta]` | chama o Cebola para perto da Claire, ou manda ele sentar e esperar (ele volta a seguir quando ela se afasta) |
 | `/tp <x> <z>` ou `/tp concha [n]` ou `/tp tubarao [espécie]` ou `/tp passaro [espécie]` | leva a Claire para uma posição, concha, tubarão ou pássaro |
 | `/criar tubarao <espécie> [n] \| passaro <espécie> [n] \| concha [n] \| cardume [n]` | cria coisas perto da Claire (`/criar arara`, `/criar gaivota 3` também valem) |
@@ -101,7 +102,7 @@ A cada partida a mansão aparece num **lugar diferente**. A única pista é uma 
 
 Quando a Claire chega perto da sereia, toca um canto especial e aparece na tela: **"Você encontrou a sereia!!!"**
 
-(Para ir direto até ela: `/tp sereia` no console.)
+(Para ver no minimapa onde ela está: `/canto-da-sereia` no console. Para ir direto até ela: `/tp sereia`.)
 
 </details>
 

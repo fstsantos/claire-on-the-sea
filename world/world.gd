@@ -46,6 +46,7 @@ var player: CharacterBody3D
 ## O cachorro da Claire, que anda junto com ela.
 var cebola: CharacterBody3D
 var hud: CanvasLayer
+var minimap: Control
 var env: Environment
 
 var sharks: Node3D
@@ -157,7 +158,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	WorkerThreadPool.wait_for_task_completion(map_task)
-	var minimap := Minimap.new()
+	minimap = Minimap.new()
 	minimap.world = self
 	minimap.map_image = _map_image
 	hud.add_child(minimap)

@@ -226,6 +226,7 @@ func _register() -> void:
 	_reg(["ajuda", "help", "?"], _cmd_help, "/ajuda", "lista os comandos")
 	_reg(["status"], _cmd_status, "/status [mundo|claire|cebola|conchas|tubaroes|passaros|peixes|cenario]", "detalhe de todas as entidades do mundo")
 	_reg(["tp"], _cmd_tp, "/tp <x> <z> | <x> <y> <z> | cebola | concha [n] | tubarao [espécie] | passaro [espécie] | inicio | pier | ilhota | centro | casa | farol | cabine | paiol | varanda", "teleporta a Claire")
+	_reg(["canto-da-sereia", "canto"], _cmd_mermaid_song, "/canto-da-sereia [liga | desliga]", "marca no minimapa onde está a sereia (sem nada, liga ou desliga)")
 	_reg(["cebola"], _cmd_cebola, "/cebola [vem | senta]", "chama o Cebola para perto da Claire ou manda ele sentar e esperar")
 	_reg(["criar", "spawn"], _cmd_spawn, "/criar tubarao <espécie> [n] | passaro <espécie> [n] | concha [n] | cardume [n]", "cria entidades perto da Claire")
 	_reg(["remover", "remove"], _cmd_remove, "/remover tubaroes [espécie] | passaros [espécie] | conchas | peixes | tudo", "tira entidades do mundo")
@@ -572,6 +573,38 @@ func _cmd_cebola(a: Array[String]) -> void:
 		_ok("Cebola sentou e espera a Claire (ele volta a seguir quando ela se afastar 6 m)")
 	else:
 		_usage("cebola")
+
+
+func _cmd_mermaid_song(a: Array[String]) -> void:
+	var m: Node3D = world.mermaid
+	var map: Control = world.minimap
+	if m == null or map == null:
+		_err("A sereia não está no mundo.")
+		return
+	var what := norm(a[0]) if a.size() > 0 else ""
+	if what.is_empty():
+		map.show_mermaid = not map.show_mermaid
+	elif what in ["liga", "ligar", "on", "sim"]:
+		map.show_mermaid = true
+	elif what in ["desliga", "desligar", "off", "nao"]:
+		map.show_mermaid = false
+	else:
+		_usage("canto-da-sereia")
+		return
+	if not map.show_mermaid:
+		_ok("A marca da sereia saiu do minimapa.")
+		return
+	var d: Vector3 = m.global_position - world.player.global_position
+	_ok("A sereia está cantando a %d m daqui, para o %s. A marca dela (a nota coral) está no minimapa%s." % [
+		int(Vector2(d.x, d.z).length()), _compass(d),
+		"" if not m.is_found else "; você já a encontrou"])
+
+
+## Direção no chão em pontos cardeais (o norte é o -z, como o "N" do minimapa).
+static func _compass(d: Vector3) -> String:
+	var names := ["norte", "nordeste", "leste", "sudeste", "sul", "sudoeste", "oeste", "noroeste"]
+	var a := fposmod(rad_to_deg(atan2(d.x, -d.z)), 360.0)
+	return names[int(round(a / 45.0)) % 8]
 
 
 ## Concha de número a[i] (como no /status) ou a mais próxima da Claire.
