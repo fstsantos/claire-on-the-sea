@@ -12,7 +12,8 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 
 ## O que tem no jogo
 
-- **Abertura**: a tela clareia do preto às 6h da manhã, com a Claire na praia olhando o farol e o sol nascendo no mar. No meio da tela aparece a frase "Uma nova aventura começa aqui..." e toca uma musiquinha misteriosa (acordes em ré menor e uma caixinha de música, tudo gerado por código). Dá para jogar desde o primeiro segundo.
+- **Logo do Pereira Games**: o jogo começa com a tela preta e uma vinheta grave (um ronco que nasce do silêncio e cresce até um "tum" fundo com um gongo e um acorde de ré, tudo gerado por código). Depois desse pico o logo de mármore acende no meio da tela, um brilho atravessa as letras e ele apaga de novo para o preto. Enquanto o logo está na tela, a ilha é montada por trás. Com a ilha pronta, qualquer tecla pula o logo.
+- **Abertura**: depois do logo, a tela clareia do preto às 6h da manhã, com a Claire na praia olhando o farol e o sol nascendo no mar. No meio da tela aparece a frase "Uma nova aventura começa aqui..." e toca uma musiquinha misteriosa (acordes em ré menor e uma caixinha de música, tudo gerado por código). Dá para jogar desde o primeiro segundo.
 - **O Cebola**, o cachorro preto de peito branco da Claire, começa a aventura com ela e vai junto para todo lado, um pouco à frente e à direita dela. Ele anda, trota quando ela anda e galopa quando ela corre, pula junto quando ela pula pertinho dele, nada quando ela entra no mar (ele fica na superfície) e sobe com ela no farol. Abana o rabo, olha para ela e, se ela fica parada um tempo, senta. Onde não cabe ao lado dela (parede, beira do píer, escada), ele vai atrás seguindo o caminho que ela fez; se ficar preso ou se perder, aparece de novo do lado dela.
 - **Menu de pausa** no Esc (Continuar, Opções, Sobre, Sair). Os botões são tábuas de madeira velha, cada uma diferente (veios, nó, rachadura, pregos enferrujados com escorrido de ferrugem, manchas de sal, riscos e ponta lascada). Um "X" vermelho de mapa do tesouro, com a trilha tracejada, fica à esquerda da opção escolhida, e essa tábua acende com a borda dourada. Nas Opções dá para mudar volume, sensibilidade do mouse, inverter o mouse e tela cheia, e elas ficam salvas.
 - **Letra de caligrafia antiga** em todos os textos (menos no console): a **Clarigrafia**, uma fonte feita só para o jogo a partir de uma amostra de alfabeto escrito a pena, em tinta preta. Por cima do jogo ela tem um contornozinho creme para não sumir no escuro.
@@ -160,7 +161,8 @@ player/     a Claire e o Cebola
                     animações (passo, trote, galope, sentar, pular, nadar) por código
   claire/           os modelos 3D (Claire, Cebola, carranca) e as fotos de referência
 ui/         a tela (contador de conchas, mensagens), o minimapa (minimap.gd),
-            a abertura (opening.gd), o console, o menu de pausa (pause_menu.gd),
+            o logo do Pereira Games (splash.gd + splash.tscn, a primeira cena;
+            pereira-games-logo.jpeg e o brilho em logo.gdshader), a abertura (opening.gd), o console, o menu de pausa (pause_menu.gd),
             as opções salvas (settings.gd) e a letra dos textos
             (text_style.gd com fonts/Clarigrafia.ttf)
 tools/      ferramentas (make_icon.gd gera o ícone; make_font.py gera a fonte

@@ -107,6 +107,10 @@ var _lighthouse_theme: AudioStream
 var _lighthouse_task := -1
 var _lighthouse_mix := 0.0
 var _splash: CPUParticles3D
+## O logo do Pereira Games (ui/splash.gd) ainda está na tela: a abertura espera
+## o start_opening().
+var hold_opening := false
+var _pending_opening: Node
 var _wake: CPUParticles3D
 
 
@@ -201,7 +205,17 @@ func _ready() -> void:
 	var opening := Opening.new()
 	opening.music = _opening_theme
 	opening.finished.connect(_on_opening_finished)
-	add_child(opening)
+	if hold_opening:
+		_pending_opening = opening
+	else:
+		add_child(opening)
+
+
+## Começa a abertura que ficou esperando o logo sair.
+func start_opening() -> void:
+	if _pending_opening:
+		add_child(_pending_opening)
+		_pending_opening = null
 
 
 ## Começo do jogo: a Claire de frente para o farol e a câmera atrás dela, aberta
