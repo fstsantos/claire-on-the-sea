@@ -1,7 +1,7 @@
 extends RefCounted
 ## Sons gerados por código (sem arquivos de áudio): mar, respingo, sininho,
-## canto da sereia, música da abertura, música de dentro do farol e os cantos
-## dos pássaros.
+## canto da sereia, vinheta do logo, música da abertura, música de dentro do
+## farol e os cantos dos pássaros.
 
 const RATE := 22050
 
@@ -271,6 +271,79 @@ static func opening_theme() -> AudioStreamWAV:
 	var n := out.size()
 	for i in n:
 		var g := 0.85 / maxf(peak, 0.001)
+		if i > n - fade:
+			g *= float(n - i) / fade
+		out[i] *= g
+	return _wav(out, false)
+
+
+# --- vinheta do logo ---
+
+## Segundo da vinheta do logo em que cai o "tum" (o pico); o logo acende depois dele.
+const LOGO_IMPACT := 2.0
+
+
+## Vinheta do logo do Pereira Games (~8,5 s), grave: um ronco nasce do silêncio
+## e cresce (ruído bem abafado, um tom grave inchando e o acorde baixo entrando)
+## até o pico, onde cai um "tum" fundo com uma pancada abafada e um gongo grave;
+## o acorde de ré em quintas e oitavas fica soando e some devagar.
+## O eco é feito pelo barramento "Logo" (veja ui/splash.gd).
+static func logo_sting() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var seconds := 8.5
+	var out := _buffer(seconds)
+	var table := _soft_table()
+	var hit := int(LOGO_IMPACT * RATE)
+	# ronco crescendo do silêncio até o pico
+	var low := 0.0
+	var lower := 0.0
+	var phase := 0.0
+	for i in hit:
+		var t := float(i) / hit
+		var white := rng.randf_range(-1.0, 1.0)
+		low += (white - low) * lerpf(0.004, 0.05, t * t)
+		lower += (low - lower) * 0.2
+		phase += TAU * lerpf(36.0, 55.0, t * t) / RATE
+		var swell := t * t * t
+		out[i] += lower * swell * 3.0 + (sin(phase) + 0.35 * sin(2.0 * phase)) * swell * 0.35
+	for m in [38.0, 45.0]:
+		_pad_note(out, table, 0.3, LOGO_IMPACT - 0.25, m, 0.05, LOGO_IMPACT - 0.4, 0.15)
+	# "tum": senoide caindo de 80 para 30 Hz, com um pouco da oitava para soar em caixinhas pequenas
+	phase = 0.0
+	for i in range(hit, out.size()):
+		var t := float(i - hit) / RATE
+		phase += TAU * lerpf(30.0, 80.0, exp(-t * 4.0)) / RATE
+		out[i] += (sin(phase) + 0.3 * sin(2.0 * phase)) * exp(-t * 1.1) * minf(t * 300.0, 1.0) * 0.75
+	# pancada abafada
+	low = 0.0
+	for i in range(hit, hit + int(0.4 * RATE)):
+		var t := float(i - hit) / RATE
+		low += (rng.randf_range(-1.0, 1.0) - low) * 0.05
+		out[i] += low * exp(-t * 10.0) * 1.6
+	# gongo grave: parciais inarmônicos sobre 55 Hz, dois a dois levemente desafinados
+	var partials := [[1.0, 1.0, 0.45], [1.52, 0.5, 0.7], [2.0, 0.4, 0.8], [2.68, 0.25, 1.2], [3.3, 0.15, 1.8], [4.1, 0.08, 2.6]]
+	for p in partials:
+		for detune in [-0.002, 0.002]:
+			var w: float = TAU * 55.0 * p[0] * (1.0 + detune) / RATE
+			var decay: float = exp(-p[2] / RATE)
+			var g: float = p[1] * 0.11
+			for i in range(hit, out.size()):
+				out[i] += sin(w * (i - hit)) * g * minf((i - hit) / 110.0, 1.0)
+				g *= decay
+	# acorde de ré em quintas e oitavas (sem terça), entrando no "tum" e sumindo aos poucos
+	var rest := seconds - LOGO_IMPACT
+	for m in [26.0, 38.0, 45.0, 50.0, 57.0]:
+		# as duas de cima (147 e 220 Hz) um pouco mais fortes: são as que caixinhas de som pequenas tocam
+		_pad_note(out, table, LOGO_IMPACT, rest, m, 0.1 if m == 26.0 else (0.095 if m >= 50.0 else 0.07), 0.06, rest - 0.5)
+	# normaliza e apaga no fim
+	var peak := 0.0
+	for v in out:
+		peak = maxf(peak, absf(v))
+	var fade := int(2.0 * RATE)
+	var n := out.size()
+	for i in n:
+		var g := 0.88 / maxf(peak, 0.001)
 		if i > n - fade:
 			g *= float(n - i) / fade
 		out[i] *= g
