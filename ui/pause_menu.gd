@@ -29,6 +29,7 @@ var _about: Control
 var _planks: Array[Dictionary] = []
 var _marker: ColorRect
 var _marker_pos := Vector2.ZERO
+var _font_button: Button
 var _time := 0.0
 
 
@@ -284,6 +285,22 @@ func _check(value: bool, on_change: Callable) -> Button:
 	return b
 
 
+## Tábua que mostra a letra em uso (Caligrafia ou Fácil de ler) e passa para a
+## outra a cada clique; a troca vale na hora para todos os textos e fica salva.
+func _font_choice() -> Button:
+	var b := _button("", func() -> void: pass)
+	b.custom_minimum_size = Vector2(210, 58)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.add_theme_font_size_override("font_size", 30)
+	b.text = TextStyle.FONTS[TextStyle.font_name].short
+	b.pressed.connect(func() -> void:
+		var names := TextStyle.FONTS.keys()
+		var next: String = names[(names.find(TextStyle.font_name) + 1) % names.size()]
+		TextStyle.use_font(next, get_tree())
+		b.text = TextStyle.FONTS[next].short)
+	return b
+
+
 func _build_options() -> Control:
 	var panel := _panel()
 	var col := VBoxContainer.new()
@@ -306,6 +323,9 @@ func _build_options() -> Control:
 	grid.add_child(_check(_settings.invert_y, func(v: bool) -> void: _set_option("invert_y", v)))
 	grid.add_child(_text("Tela cheia  (F11)"))
 	grid.add_child(_check(_settings.fullscreen, func(v: bool) -> void: _set_option("fullscreen", v)))
+	grid.add_child(_text("Letra"))
+	_font_button = _font_choice()
+	grid.add_child(_font_button)
 
 	var back := _button("Voltar", func() -> void: _show_page(_main_buttons))
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -348,6 +368,9 @@ Feito com Godot Engine 4.7"""
 func _show_page(page: Control) -> void:
 	for p in [_main_buttons, _options, _about]:
 		p.visible = p == page
+	if page == _options:
+		# a letra pode ter sido trocada no console
+		_font_button.text = TextStyle.FONTS[TextStyle.font_name].short
 	if _marker:
 		_marker.visible = false
 	_focus_first(page)

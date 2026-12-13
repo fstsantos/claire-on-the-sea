@@ -5,8 +5,9 @@ extends RefCounted
 ##   tools/make_font.py a partir de uma amostra de caligrafia; é também a fonte
 ##   padrão do projeto (gui/theme/custom_font);
 ## - a Clarileitura (ui/fonts/Clarileitura.ttf), a letra fácil de ler, feita por
-##   tools/make_font_leitura.py a partir da Andika; liga-se no console com
-##   /fonte leitura, e a escolha fica salva nas opções (user://opcoes.cfg).
+##   tools/make_font_leitura.py a partir da Andika; liga-se no menu Opções
+##   (Letra) ou no console com /fonte leitura, e a escolha fica salva nas
+##   opções (user://opcoes.cfg).
 ## As duas têm o mesmo tamanho aparente, então os tamanhos em pixels do jogo
 ## servem para qualquer uma.
 ## A letra é sempre preta, cor de tinta. Onde o texto fica por cima do jogo (HUD,
@@ -18,11 +19,12 @@ const Settings := preload("res://ui/settings.gd")
 const CLARIGRAFIA := preload("res://ui/fonts/Clarigrafia.ttf")
 const CLARILEITURA := preload("res://ui/fonts/Clarileitura.ttf")
 const DEFAULT_FONT := "clarigrafia"
-## nome -> fonte e quanto o "engrossar" vale nela: a Clarigrafia tem o traço fino
-## de pena e precisa de mais; a Clarileitura já tem o traço firme.
+## nome -> fonte e quanto o "engrossar" vale nela (a Clarigrafia tem o traço fino
+## de pena e precisa de mais; a Clarileitura já tem o traço firme), com o nome
+## completo (console) e o curto (menu Opções).
 const FONTS := {
-	"clarigrafia": {"font": CLARIGRAFIA, "embolden": 1.0, "title": "Clarigrafia (caligrafia, a padrão)"},
-	"leitura": {"font": CLARILEITURA, "embolden": 0.45, "title": "Clarileitura (letra fácil de ler)"},
+	"clarigrafia": {"font": CLARIGRAFIA, "embolden": 1.0, "title": "Clarigrafia (caligrafia, a padrão)", "short": "Caligrafia"},
+	"leitura": {"font": CLARILEITURA, "embolden": 0.45, "title": "Clarileitura (letra fácil de ler)", "short": "Fácil de ler"},
 }
 const SETTING := "fonte"
 ## Lugares de fonte que os textos do jogo usam (Label, Button, RichTextLabel...).
