@@ -224,8 +224,9 @@ func _reg(names: Array, fn: Callable, usage: String, about: String) -> void:
 
 func _register() -> void:
 	_reg(["ajuda", "help", "?"], _cmd_help, "/ajuda", "lista os comandos")
-	_reg(["status"], _cmd_status, "/status [mundo|claire|conchas|tubaroes|passaros|peixes|cenario]", "detalhe de todas as entidades do mundo")
-	_reg(["tp"], _cmd_tp, "/tp <x> <z> | <x> <y> <z> | concha [n] | tubarao [espécie] | passaro [espécie] | inicio | pier | ilhota | centro | casa | farol | cabine | paiol | varanda", "teleporta a Claire")
+	_reg(["status"], _cmd_status, "/status [mundo|claire|cebola|conchas|tubaroes|passaros|peixes|cenario]", "detalhe de todas as entidades do mundo")
+	_reg(["tp"], _cmd_tp, "/tp <x> <z> | <x> <y> <z> | cebola | concha [n] | tubarao [espécie] | passaro [espécie] | inicio | pier | ilhota | centro | casa | farol | cabine | paiol | varanda", "teleporta a Claire")
+	_reg(["cebola"], _cmd_cebola, "/cebola [vem | senta]", "chama o Cebola para perto da Claire ou manda ele sentar e esperar")
 	_reg(["criar", "spawn"], _cmd_spawn, "/criar tubarao <espécie> [n] | passaro <espécie> [n] | concha [n] | cardume [n]", "cria entidades perto da Claire")
 	_reg(["remover", "remove"], _cmd_remove, "/remover tubaroes [espécie] | passaros [espécie] | conchas | peixes | tudo", "tira entidades do mundo")
 	_reg(["coletar"], _cmd_collect, "/coletar [n | todas]", "coleta a concha mais próxima, a de número n ou todas")
@@ -304,6 +305,9 @@ func _cmd_status(a: Array[String]) -> void:
 	if all or what.begins_with("claire"):
 		_status_claire()
 		shown = true
+	if all or what.begins_with("cebola") or what.begins_with("cachorro"):
+		_status_cebola()
+		shown = true
 	if all or what.begins_with("concha"):
 		_status_shells()
 		shown = true
@@ -359,6 +363,22 @@ func _status_claire() -> void:
 	_print("Posição %s · %s · %.1f m/s" % [_v(pos), state, speed])
 	_print("Chão aqui em %.1f m · %.0f m do centro da ilha · velocidade %.1fx · pulo %.1fx" % [
 		world.ground_height(pos), Vector2(pos.x, pos.z).length(), p.speed_mult, p.jump_mult])
+
+
+func _status_cebola() -> void:
+	_title("CEBOLA")
+	var c: CharacterBody3D = world.cebola
+	if c == null:
+		_print("O Cebola não está no mundo.")
+		return
+	var pos := c.global_position
+	var speed := Vector2(c.velocity.x, c.velocity.z).length()
+	var state: String = c.state
+	if c.stay:
+		state += " (esperando: /cebola vem)"
+	elif c.on_trail:
+		state += " (seguindo o rastro da Claire)"
+	_print("Posição %s · %s · %.1f m/s · %.1f m da Claire · %s" % [_v(pos), state, speed, _dist(pos), _where(pos)])
 
 
 func _where(p: Vector3) -> String:
@@ -470,6 +490,14 @@ func _cmd_tp(a: Array[String]) -> void:
 			_usage("tp")
 			return
 		label = "o ponto pedido"
+	elif key.begins_with("cebola") or key.begins_with("cachorro"):
+		if world.cebola == null:
+			_err("O Cebola não está no mundo.")
+			return
+		var dog: Node3D = world.cebola
+		var back: Vector3 = dog.model.global_basis.z
+		dest = dog.global_position + Vector3(back.x, 0.0, back.z).normalized() * 1.6
+		label = "o Cebola"
 	elif key.begins_with("concha"):
 		var left: Array = world.shells()
 		if left.is_empty():
@@ -527,6 +555,23 @@ func _cmd_tp(a: Array[String]) -> void:
 	world.player.global_position = dest
 	world.player.velocity = Vector3.ZERO
 	_ok("Claire levada para %s: %s" % [label, _v(dest)])
+
+
+func _cmd_cebola(a: Array[String]) -> void:
+	var c: CharacterBody3D = world.cebola
+	if c == null:
+		_err("O Cebola não está no mundo.")
+		return
+	var what := norm(a[0]) if a.size() > 0 else "vem"
+	if what.begins_with("vem") or what.begins_with("aqui"):
+		c.stay = false
+		c.come()
+		_ok("Cebola veio para perto da Claire: %s" % _v(c.global_position))
+	elif what.begins_with("senta") or what.begins_with("fica"):
+		c.stay = true
+		_ok("Cebola sentou e espera a Claire (ele volta a seguir quando ela se afastar 6 m)")
+	else:
+		_usage("cebola")
 
 
 ## Concha de número a[i] (como no /status) ou a mais próxima da Claire.

@@ -18,6 +18,7 @@ const PauseMenu := preload("res://ui/pause_menu.gd")
 const Opening := preload("res://ui/opening.gd")
 const Minimap := preload("res://ui/minimap.gd")
 const PlayerScene := preload("res://player/player.tscn")
+const CebolaScript := preload("res://player/cebola.gd")
 const WaterShader := preload("res://world/water.gdshader")
 const SkyShader := preload("res://world/sky.gdshader")
 const GrassShader := preload("res://world/grass.gdshader")
@@ -42,6 +43,8 @@ const LIGHTHOUSE_MUSIC_DB := -13.0
 var terrain: StaticBody3D
 var water: MeshInstance3D
 var player: CharacterBody3D
+## O cachorro da Claire, que anda junto com ela.
+var cebola: CharacterBody3D
 var hud: CanvasLayer
 var env: Environment
 
@@ -168,6 +171,14 @@ func _ready() -> void:
 	player.collision_mask |= 2
 	_face_lighthouse()
 	player.splashed.connect(_on_splash)
+
+	# o Cebola começa a aventura junto: um pouco à frente e à direita dela
+	cebola = CebolaScript.new()
+	cebola.name = "Cebola"
+	cebola.world = self
+	cebola.player = player
+	add_child(cebola)
+	cebola.come()
 
 	mermaid.player = player
 	lighthouse.interior.player = player

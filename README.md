@@ -2,7 +2,7 @@
 
 **Claire on the Sea** é um projeto feito pela **Maria Clara com o papai**. 💛
 
-É um jogo 3D de exploração numa ilha tropical. A Claire anda pela praia, sobe as colinas de capim, mergulha no mar azul, nada ao lado de tubarões mansos e procura conchas escondidas. Lá longe, no fundo do oceano, também há um segredo esperando para ser encontrado...
+É um jogo 3D de exploração numa ilha tropical. A Claire anda pela praia com o **Cebola**, o cachorro dela, sobe as colinas de capim, mergulha no mar azul, nada ao lado de tubarões mansos e procura conchas escondidas. Lá longe, no fundo do oceano, também há um segredo esperando para ser encontrado...
 
 Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as palmeiras, os bichos, as casas e até os sons. Não há arquivos de áudio nem de cenário.
 
@@ -13,6 +13,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 ## O que tem no jogo
 
 - **Abertura**: a tela clareia do preto às 6h da manhã, com a Claire na praia olhando o farol e o sol nascendo no mar. No meio da tela aparece a frase "Uma nova aventura começa aqui..." e toca uma musiquinha misteriosa (acordes em ré menor e uma caixinha de música, tudo gerado por código). Dá para jogar desde o primeiro segundo.
+- **O Cebola**, o cachorro preto de peito branco da Claire, começa a aventura com ela e vai junto para todo lado, um pouco à frente e à direita dela. Ele anda, trota quando ela anda e galopa quando ela corre, pula junto quando ela pula pertinho dele, nada quando ela entra no mar (ele fica na superfície) e sobe com ela no farol. Abana o rabo, olha para ela e, se ela fica parada um tempo, senta. Onde não cabe ao lado dela (parede, beira do píer, escada), ele vai atrás seguindo o caminho que ela fez; se ficar preso ou se perder, aparece de novo do lado dela.
 - **Menu de pausa** no Esc (Continuar, Opções, Sobre, Sair). Os botões são tábuas de madeira velha, cada uma diferente (veios, nó, rachadura, pregos enferrujados com escorrido de ferrugem, manchas de sal, riscos e ponta lascada). Um "X" vermelho de mapa do tesouro, com a trilha tracejada, fica à esquerda da opção escolhida, e essa tábua acende com a borda dourada. Nas Opções dá para mudar volume, sensibilidade do mouse, inverter o mouse e tela cheia, e elas ficam salvas.
 - **Letra de caligrafia antiga** em todos os textos (menos no console): a **Clarigrafia**, uma fonte feita só para o jogo a partir de uma amostra de alfabeto escrito a pena, em tinta preta. Por cima do jogo ela tem um contornozinho creme para não sumir no escuro.
 - **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos (alguns com flores de hibisco), além de uma ilhota pequena ali perto.
@@ -66,8 +67,9 @@ Aperte **'** para abrir o console e digite os comandos com ou sem a barra (`/aju
 | Comando | O que faz |
 |---|---|
 | `/ajuda` | lista os comandos |
-| `/status [mundo\|claire\|conchas\|tubaroes\|passaros\|peixes\|cenario]` | mostra detalhes do mundo (`/status garca` mostra só uma espécie de pássaro) |
-| `/tp inicio \| pier \| ilhota \| centro \| casa \| farol \| cabine \| paiol \| varanda` | leva a Claire para um lugar |
+| `/status [mundo\|claire\|cebola\|conchas\|tubaroes\|passaros\|peixes\|cenario]` | mostra detalhes do mundo (`/status garca` mostra só uma espécie de pássaro) |
+| `/tp inicio \| pier \| ilhota \| centro \| casa \| farol \| cabine \| paiol \| varanda \| cebola` | leva a Claire para um lugar (ou para perto do Cebola) |
+| `/cebola [vem \| senta]` | chama o Cebola para perto da Claire, ou manda ele sentar e esperar (ele volta a seguir quando ela se afasta) |
 | `/tp <x> <z>` ou `/tp concha [n]` ou `/tp tubarao [espécie]` ou `/tp passaro [espécie]` | leva a Claire para uma posição, concha, tubarão ou pássaro |
 | `/criar tubarao <espécie> [n] \| passaro <espécie> [n] \| concha [n] \| cardume [n]` | cria coisas perto da Claire (`/criar arara`, `/criar gaivota 3` também valem) |
 | `/remover tubaroes \| passaros [espécie] \| conchas \| peixes \| tudo` | tira coisas do mundo |
@@ -150,7 +152,13 @@ world/      a ilha, o mar, o céu, os bichos, as casas e os sons
   *.gdshader        água, céu, capim, folhas, flores, pássaros, tubarões, cauda da sereia,
                     teias de aranha, pó e areia do farol
   textures/         imagens prontas (a bandeira pirata e o relevo dela)
-player/     a Claire: movimento, câmera e o modelo 3D
+player/     a Claire e o Cebola
+  player.gd         a Claire: andar, correr, pular, nadar e mergulhar
+  claire_model.gd   o modelo dela, com esqueleto e animações feitos por código
+  cebola.gd         o Cebola: onde ele fica, como segue a Claire, nado e pulinhos
+  cebola_model.gd   o modelo dele (claire/cebola.glb), com esqueleto, pesos e
+                    animações (passo, trote, galope, sentar, pular, nadar) por código
+  claire/           os modelos 3D (Claire, Cebola, carranca) e as fotos de referência
 ui/         a tela (contador de conchas, mensagens), o minimapa (minimap.gd),
             a abertura (opening.gd), o console, o menu de pausa (pause_menu.gd),
             as opções salvas (settings.gd) e a letra dos textos
