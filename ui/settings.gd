@@ -20,10 +20,27 @@ static func load_values() -> Dictionary:
 	return v
 
 
+## Grava as opções do menu sem apagar as que ficam fora dele (como a fonte).
 static func save_values(v: Dictionary) -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(PATH)
 	for k in v:
 		cfg.set_value("opcoes", k, v[k])
+	cfg.save(PATH)
+
+
+## Uma opção avulsa, que não está no menu Opções (a fonte, trocada no console).
+static func load_value(key: String, default: Variant) -> Variant:
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) != OK:
+		return default
+	return cfg.get_value("opcoes", key, default)
+
+
+static func save_value(key: String, value: Variant) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(PATH)
+	cfg.set_value("opcoes", key, value)
 	cfg.save(PATH)
 
 

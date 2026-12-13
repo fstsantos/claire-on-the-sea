@@ -17,6 +17,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 - **O Cebola**, o cachorro preto de peito branco da Claire, começa a aventura com ela e vai junto para todo lado, um pouco à frente e à direita dela. Ele anda, trota quando ela anda e galopa quando ela corre, pula junto quando ela pula pertinho dele, nada quando ela entra no mar (ele fica na superfície) e sobe com ela no farol. Abana o rabo, olha para ela e, se ela fica parada um tempo, senta. Onde não cabe ao lado dela (parede, beira do píer, escada), ele vai atrás seguindo o caminho que ela fez; se ficar preso ou se perder, aparece de novo do lado dela.
 - **Menu de pausa** no Esc (Continuar, Opções, Sobre, Sair). Os botões são tábuas de madeira velha, cada uma diferente (veios, nó, rachadura, pregos enferrujados com escorrido de ferrugem, manchas de sal, riscos e ponta lascada). Um "X" vermelho de mapa do tesouro, com a trilha tracejada, fica à esquerda da opção escolhida, e essa tábua acende com a borda dourada. Nas Opções dá para mudar volume, sensibilidade do mouse, inverter o mouse e tela cheia, e elas ficam salvas.
 - **Letra de caligrafia antiga** em todos os textos (menos no console): a **Clarigrafia**, uma fonte feita só para o jogo a partir de uma amostra de alfabeto escrito a pena, em tinta preta. Por cima do jogo ela tem um contornozinho creme para não sumir no escuro.
+- **Letra fácil de ler**, para quem está aprendendo a ler: `/fonte leitura` no console troca todos os textos para a **Clarileitura**, de letras simples que não se confundem; `/fonte clarigrafia` volta para a caligrafia, que é a letra padrão. A escolha fica salva para as próximas vezes.
 - **Uma ilha tropical** com praia, colinas de capim, palmeiras, pedras e arbustos (alguns com flores de hibisco), além de uma ilhota pequena ali perto.
 - **Um píer de madeira** entrando no mar e um guarda-sol na praia onde a Claire começa.
 - **Uma cabana estilo "Lagoa Azul"** perto do meio da ilha. Ela fica sobre palafitas, tem paredes de taquara e telhado de folhas de palmeira. Tem também varanda com rede e, dentro, cama de bambu, mesa de toco e cocos.
@@ -111,6 +112,7 @@ Aperte **'** para abrir o console e digite os comandos com ou sem a barra (`/aju
 | `/mare <metros>` | muda o nível do mar |
 | `/nevoa <mult>` | muda a névoa (0 = sem névoa) |
 | `/tempo <escala>` | câmera lenta ou acelerada |
+| `/fonte [clarigrafia \| leitura]` | troca a letra dos textos: a caligrafia (padrão) ou a fácil de ler; a escolha fica salva (sem nada, mostra qual está ligada) |
 | `/limpar` | limpa o console |
 | `/reiniciar` | recomeça o mundo do zero |
 
@@ -195,9 +197,11 @@ ui/         a tela (contador de conchas, mensagens), o minimapa (minimap.gd),
             o logo do Pereira Games (splash.gd + splash.tscn, a primeira cena;
             pereira-games-logo.jpeg e o brilho em logo.gdshader), a abertura (opening.gd), o console, o menu de pausa (pause_menu.gd),
             as opções salvas (settings.gd) e a letra dos textos
-            (text_style.gd com fonts/Clarigrafia.ttf)
+            (text_style.gd com fonts/Clarigrafia.ttf e a fácil de ler,
+            fonts/Clarileitura.ttf, com a licença em Clarileitura-OFL.txt)
 tools/      ferramentas (make_icon.gd gera o ícone; make_font.py gera a fonte
-            Clarigrafia a partir de fonte_amostra.png; make_flag.py desenha a
+            Clarigrafia a partir de fonte_amostra.png; make_font_leitura.py gera
+            a Clarileitura a partir da Andika em fonte/andika/; make_flag.py desenha a
             bandeira pirata em world/textures, com uma prévia em bandeira/)
             e tentativas antigas guardadas como referência
 ```
@@ -206,4 +210,5 @@ tools/      ferramentas (make_icon.gd gera o ícone; make_font.py gera a fonte
 
 - **Feito por:** Maria Clara e o papai 💛 (com ajuda do Claude na programação)
 - **Modelo da Claire e da sereia:** [Mini Characters](https://kenney.nl/assets/mini-characters), de **Kenney** (licença CC0), recolorido por código.
+- **Letra fácil de ler (Clarileitura):** feita a partir da [Andika](https://software.sil.org/andika/), da **SIL International** (licença [SIL Open Font License 1.1](ui/fonts/Clarileitura-OFL.txt)); só ficaram os caracteres latinos, e as letras foram encolhidas para o tamanho da Clarigrafia.
 - **Motor:** [Godot Engine](https://godotengine.org/)

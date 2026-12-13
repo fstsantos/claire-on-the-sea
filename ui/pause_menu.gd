@@ -30,7 +30,6 @@ var _planks: Array[Dictionary] = []
 var _marker: ColorRect
 var _marker_pos := Vector2.ZERO
 var _time := 0.0
-var _plank_font: FontVariation
 
 
 func _ready() -> void:
@@ -125,11 +124,7 @@ func _button(text: String, action: Callable) -> Button:
 	b.text = text
 	b.custom_minimum_size = Vector2(380, 74)
 	TextStyle.apply(b)
-	if _plank_font == null:
-		_plank_font = FontVariation.new()
-		_plank_font.base_font = TextStyle.FONT
-		_plank_font.variation_embolden = PLANK_EMBOLDEN
-	b.add_theme_font_override("font", _plank_font)
+	b.add_theme_font_override("font", TextStyle.emboldened(PLANK_EMBOLDEN))
 	b.add_theme_font_size_override("font_size", PLANK_FONT_SIZE)
 	var empty := StyleBoxEmpty.new()
 	empty.content_margin_left = 24
@@ -340,6 +335,7 @@ WASD andar · Mouse olhar · Shift correr · Espaço pular / subir · Ctrl mergu
 
 [b]Créditos[/b]
 Modelo da Claire: Mini Characters, de Kenney (kenney.nl, CC0)
+Letra fácil de ler (/fonte leitura no console): feita a partir da Andika, da SIL International (licença OFL)
 Ilha, mar, céu, animais, sons e música gerados por código
 Feito com Godot Engine 4.7"""
 	col.add_child(body)

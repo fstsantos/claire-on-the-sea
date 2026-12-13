@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Os comandos podem ser digitados com ou sem a barra: "/status" ou "status".
 
 const Terrain := preload("res://world/terrain.gd")
+const TextStyle := preload("res://ui/text_style.gd")
 
 const C_TITLE := "#ffd27a"
 const C_DIM := "#9fb4c0"
@@ -240,6 +241,7 @@ func _register() -> void:
 	_reg(["mare"], _cmd_tide, "/mare <metros>", "nível do mar (0.07 = padrão)")
 	_reg(["nevoa"], _cmd_fog, "/nevoa <mult>", "densidade da névoa (1 = padrão, 0 = sem)")
 	_reg(["tempo"], _cmd_time, "/tempo <escala>", "velocidade do jogo (1 = normal, 0.2 = câmera lenta)")
+	_reg(["fonte", "letra"], _cmd_font, "/fonte [clarigrafia | leitura]", "letra dos textos do jogo: a caligrafia (padrão) ou a fácil de ler; a escolha fica salva")
 	_reg(["limpar", "clear"], _cmd_clear, "/limpar", "limpa o console")
 	_reg(["reiniciar"], _cmd_restart, "/reiniciar", "recomeça o mundo do zero")
 	_reg(["sair", "quit"], _cmd_quit, "/sair | /quit", "fecha o jogo")
@@ -901,6 +903,30 @@ func _cmd_time(a: Array[String]) -> void:
 		return
 	Engine.time_scale = clampf(a[0].to_float(), 0.05, 10.0)
 	_ok("Escala de tempo: %.2fx" % Engine.time_scale)
+
+
+func _cmd_font(a: Array[String]) -> void:
+	var what := norm(" ".join(a))
+	var name := ""
+	if what.is_empty():
+		_title("FONTE")
+		for n in TextStyle.FONTS:
+			var on: bool = n == TextStyle.font_name
+			_print("[color=%s]%s /fonte %s[/color]  [color=%s]%s[/color]" % [
+				C_OK if on else C_CMD, "→" if on else "  ", n, C_DIM, TextStyle.FONTS[n].title])
+		return
+	elif what in ["clarigrafia", "caligrafia", "padrao", "normal", "antiga"]:
+		name = "clarigrafia"
+	elif what in ["leitura", "clarileitura", "facil", "facil de ler", "legivel", "simples", "andika"]:
+		name = "leitura"
+	else:
+		_usage("fonte")
+		return
+	if name == TextStyle.font_name:
+		_ok("A letra já é a %s." % TextStyle.FONTS[name].title)
+		return
+	TextStyle.use_font(name, get_tree())
+	_ok("Letra trocada: agora é a %s. A escolha fica salva para as próximas vezes." % TextStyle.FONTS[name].title)
 
 
 func _cmd_restart(_a: Array[String]) -> void:

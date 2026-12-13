@@ -1616,7 +1616,7 @@ func _wall_panel(tex: Texture2D, deg: float, r: float, yc: float, w: float, h: f
 func _label(text: String, pos: Vector3, b: Basis, size: int, col: Color) -> void:
 	var l := Label3D.new()
 	l.text = text
-	l.font = TextStyle.FONT
+	l.font = TextStyle.font
 	l.font_size = size
 	l.pixel_size = 0.0022
 	l.modulate = col
