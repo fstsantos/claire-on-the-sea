@@ -616,24 +616,184 @@ static func booby_call() -> AudioStreamWAV:
 	return _bird_wav(out, 0.7)
 
 
-## Albatroz: um zurro rouco e anasalado, "ã-ã-ããã", subindo e descendo.
-static func albatross_call() -> AudioStreamWAV:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 41
-	var out := _buffer(0.95)
-	_bird_note(out, rng, 0.0, 0.16, 300.0, 340.0, 1300.0, 650.0, 0.9, 0.25, 0.8)
-	_bird_note(out, rng, 0.19, 0.16, 320.0, 360.0, 1300.0, 650.0, 0.9, 0.25, 0.85)
-	_bird_note(out, rng, 0.39, 0.5, 360.0, 250.0, 1200.0, 700.0, 1.0, 0.3, 1.0)
-	return _bird_wav(out, 0.75)
+## Quantas versões de cada som do albatroz existem (albatross_call(0..n-1) e
+## albatross_squawk(0..n-1)).
+const ALBATROSS_CALLS := 4
+const ALBATROSS_SQUAWKS := 3
 
 
-## Albatroz atingido: um grito curto e espantado, subindo.
-static func albatross_squawk() -> AudioStreamWAV:
+## Voz de ave grande, por formantes (como se faz voz falada): pulsos da garganta
+## passando por três ressonâncias (F1, F2 e F3 em `formants`), o que dá a cor de
+## um "aaa" rouco, mais um sopro. Os pulsos tremem de período e de força, e um
+## sim, outro não sai mais fraco (`rough`), o que faz o "rrr" gutural. A altura
+## vai de f0 a f_peak (aos 35% da nota) e cai até f1; a boca abre junto (os
+## formantes sobem um pouco no meio). Soma em `out`.
+static func _croak(out: PackedFloat32Array, rng: RandomNumberGenerator, start: float, dur: float,
+		f0: float, f_peak: float, f1: float, formants: Vector3, rough: float, breath: float, amp: float,
+		attack := 0.02, release := 0.12) -> void:
+	var i0 := int(start * RATE)
+	var n := int(dur * RATE)
+	var chest := Svf.new(320.0, 0.7)
+	var r1 := Svf.new(formants.x, 5.0)
+	var r2 := Svf.new(formants.y, 8.0)
+	var r3 := Svf.new(formants.z, 11.0)
+	var phase := 0.98
+	var jit := 0.0
+	var pulse := 0
+	var src := 0.0
+	var puff := 0.0
+	for i in n:
+		var j := i0 + i
+		if j >= out.size():
+			break
+		var t := float(i) / n
+		var sec := t * dur
+		var arch := smoothstep(0.0, 0.35, t) if t < 0.35 else 1.0 - smoothstep(0.35, 1.0, t)
+		var f := lerpf(f0, f_peak, smoothstep(0.0, 0.35, t)) if t < 0.35 else lerpf(f_peak, f1, smoothstep(0.35, 1.0, t))
+		if i % 32 == 0:
+			var open := 0.88 + 0.12 * arch
+			r1.tune(formants.x * open, 5.0)
+			r2.tune(formants.y * open, 8.0)
+			r3.tune(formants.z * (0.95 + 0.05 * arch), 11.0)
+		phase += f * (1.0 + jit) / RATE
+		var e := 0.0
+		if phase >= 1.0:
+			phase -= 1.0
+			pulse += 1
+			jit = rng.randf_range(-1.0, 1.0) * 0.09 * rough
+			e = 1.0 + rng.randf_range(-0.4, 0.4) * rough
+			if pulse % 2 == 1:
+				e *= 1.0 - 0.6 * rough
+			puff = e
+		# a garganta não solta um estalo seco: o pulso sai arredondado (inclinação
+		# de voz), e o sopro vem junto com cada pulso
+		src += (e * 6.0 - src) * 0.35
+		puff *= 0.993
+		var air := rng.randf_range(-1.0, 1.0) * breath * (0.35 + puff)
+		var x := src + air
+		# um passa-baixa largo traz o grave da voz (o peito da ave), sem realçar o F1
+		chest.step(x)
+		var v := chest.low * 0.4 + r1.step(x) + r2.step(x) * 0.55 + r3.step(x) * 0.28
+		var env := smoothstep(0.0, attack, sec) * (1.0 - smoothstep(dur - release, dur, sec)) * (1.0 - 0.25 * t)
+		out[j] += v * env * amp
+
+
+## Bico batendo: uma matraca seca ("tá-tá-tá-tá"), cada batida um estalo curto
+## de osso. `rate` batidas por segundo; a força cresce e some.
+static func _bill_clap(out: PackedFloat32Array, rng: RandomNumberGenerator, start: float, dur: float,
+		rate: float, amp: float) -> void:
+	var crack := Svf.new(2300.0, 2.0)
+	var bone := rng.randf_range(950.0, 1250.0)
+	var clacks: Array[Vector2] = []
+	var t := 0.0
+	while t < dur:
+		var x := t / dur
+		clacks.append(Vector2(start + t, amp * sin(PI * minf(x * 1.3, 1.0)) * rng.randf_range(0.75, 1.0) + 0.05))
+		t += (1.0 / rate) * rng.randf_range(0.88, 1.12)
+	var i0 := int(start * RATE)
+	var i1 := mini(int((start + dur + 0.05) * RATE), out.size())
+	var c := 0
+	for j in range(i0, i1):
+		var sec := float(j) / RATE
+		while c < clacks.size() - 1 and sec >= clacks[c + 1].x:
+			c += 1
+		var hit := 0.0
+		var ring := 0.0
+		for k in [c - 1, c]:
+			if k < 0:
+				continue
+			var dt := sec - clacks[k].x
+			if dt < 0.0 or dt > 0.03:
+				continue
+			hit += clacks[k].y * rng.randf_range(-1.0, 1.0) * exp(-dt / 0.0007)
+			ring += clacks[k].y * sin(TAU * bone * dt) * exp(-dt / 0.003)
+		out[j] += crack.step(hit) * 1.4 + ring * 0.35
+
+
+## Asas batendo: "fum-fum-fum", sopros graves de pena; `beats` batidas a partir
+## de `start`, cada vez mais fracas (a ave indo embora).
+static func _wing_flaps(out: PackedFloat32Array, rng: RandomNumberGenerator, start: float, beats: int,
+		interval: float, amp: float) -> void:
+	var lp := Svf.new(rng.randf_range(450.0, 650.0), 0.7)
+	var i0 := int(start * RATE)
+	var i1 := mini(int((start + beats * interval + 0.1) * RATE), out.size())
+	for j in range(i0, i1):
+		var sec := float(j) / RATE - start
+		var k := int(sec / interval)
+		var x := fmod(sec, interval) / (interval * 0.75)
+		var env := pow(sin(PI * minf(x, 1.0)), 2.0) * pow(0.62, k) if k < beats else 0.0
+		lp.step(rng.randf_range(-1.0, 1.0))
+		out[j] += (lp.low * 1.6 + lp.high * 0.08) * env * amp
+
+
+## Volume pela janela de 0,3 s mais forte (não pelo pico, que num som rouco é
+## um pulso solto), com os picos arredondados.
+static func _level_wav(out: PackedFloat32Array, rms: float) -> AudioStreamWAV:
+	var win := int(0.3 * RATE)
+	var best := 0.0
+	var start := 0
+	while start < out.size():
+		var e := 0.0
+		for i in range(start, mini(start + win, out.size())):
+			e += out[i] * out[i]
+		best = maxf(best, e / win)
+		start += int(win / 6.0)
+	var gain := rms / maxf(sqrt(best), 0.0001)
+	for i in out.size():
+		out[i] = tanh(out[i] * gain * 1.1) / 1.1
+	return _wav(out, false)
+
+
+## Albatroz-de-sobrancelha-negra chamando (rondando o farol, indo buscar graveto):
+## voz grave, rouca e gutural, meio zurro, e às vezes o bico batendo, como eles
+## fazem perto do ninho. Quatro versões.
+static func albatross_call(variant := 0) -> AudioStreamWAV:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 42
-	var out := _buffer(0.45)
-	_bird_note(out, rng, 0.0, 0.4, 380.0, 620.0, 1600.0, 800.0, 1.0, 0.4, 1.0, 0.005)
-	return _bird_wav(out, 0.8)
+	rng.seed = 4100 + variant * 13
+	var fm := Vector3(rng.randf_range(680.0, 820.0), rng.randf_range(1350.0, 1550.0), rng.randf_range(2500.0, 2800.0))
+	var out: PackedFloat32Array
+	match variant % ALBATROSS_CALLS:
+		0:  # "rõ-rõ-rõ-ráaaarr": grunhidos e um zurro comprido
+			out = _buffer(1.15)
+			var t := 0.0
+			for k in 3:
+				_croak(out, rng, t, 0.1, 125.0, 150.0, 120.0, fm * 0.9, 0.95, 0.5, 0.6 + 0.1 * k, 0.012, 0.04)
+				t += rng.randf_range(0.13, 0.16)
+			_croak(out, rng, t + 0.03, 0.62, 140.0, 225.0, 135.0, fm, 0.75, 0.45, 1.0, 0.04, 0.2)
+		1:  # "kráa... kráaa": duas grasnadas roucas
+			out = _buffer(0.85)
+			_croak(out, rng, 0.0, 0.28, 165.0, 215.0, 150.0, fm * 1.05, 0.85, 0.6, 0.9, 0.015, 0.08)
+			_croak(out, rng, 0.38, 0.36, 160.0, 205.0, 135.0, fm, 0.9, 0.6, 1.0, 0.015, 0.12)
+		2:  # bico batendo e um gemido baixo
+			out = _buffer(1.05)
+			_bill_clap(out, rng, 0.0, rng.randf_range(0.42, 0.55), rng.randf_range(15.0, 19.0), 1.0)
+			_croak(out, rng, 0.58, 0.4, 115.0, 145.0, 100.0, fm * 0.85, 0.9, 0.5, 0.75, 0.05, 0.15)
+		_:  # "ã-ã-ã-ã-ããh": grunhidos acelerando
+			out = _buffer(1.0)
+			var t := 0.0
+			var gap := 0.17
+			for k in 5:
+				var last := k == 4
+				_croak(out, rng, t, 0.3 if last else 0.08, 135.0 + k * 6.0, 160.0 + k * 10.0, 130.0,
+					fm * (0.9 + 0.025 * k), 0.85, 0.5, 0.55 + 0.1 * k, 0.01, 0.12 if last else 0.03)
+				t += gap
+				gap *= 0.85
+	return _level_wav(out, 0.19)
+
+
+## Albatroz atingido pela pedra: um "KRÁÁ!" assustado, rasgado e mais agudo, e
+## as asas batendo com força quando ele foge. Três versões.
+static func albatross_squawk(variant := 0) -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4200 + variant * 19
+	var out := _buffer(0.75)
+	var fm := Vector3(rng.randf_range(900.0, 1050.0), rng.randf_range(1750.0, 2000.0), rng.randf_range(2800.0, 3100.0))
+	var f0 := rng.randf_range(270.0, 320.0)
+	_croak(out, rng, 0.0, rng.randf_range(0.26, 0.32), f0, f0 * 1.45, f0 * 1.05, fm, 1.0, 0.9, 1.0, 0.005, 0.1)
+	if variant % 2 == 1:  # um segundo grito, mais curto
+		_croak(out, rng, 0.36, 0.14, f0 * 1.1, f0 * 1.3, f0, fm, 1.0, 0.9, 0.55, 0.005, 0.06)
+	_wing_flaps(out, rng, rng.randf_range(0.06, 0.1), 4, rng.randf_range(0.13, 0.16), 0.5)
+	return _level_wav(out, 0.16)
 
 
 ## Cebola latindo: "au-au", dois latidos curtos de cachorro médio, o segundo

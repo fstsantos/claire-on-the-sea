@@ -452,8 +452,17 @@ func _build_effects() -> void:
 	_feathers.mesh = quad
 	_feathers.color = Color(1, 1, 1)
 	add_child(_feathers)
-	_call = AudioGen.albatross_call()
-	_squawk = AudioGen.albatross_squawk()
+	# várias versões de cada voz, sorteadas sem repetir a anterior (a altura já
+	# varia em _voice)
+	var calls := AudioStreamRandomizer.new()
+	for v in AudioGen.ALBATROSS_CALLS:
+		calls.add_stream(-1, AudioGen.albatross_call(v))
+	calls.random_volume_offset_db = 1.5
+	_call = calls
+	var squawks := AudioStreamRandomizer.new()
+	for v in AudioGen.ALBATROSS_SQUAWKS:
+		squawks.add_stream(-1, AudioGen.albatross_squawk(v))
+	_squawk = squawks
 	_snap = AudioStreamPlayer.new()
 	# várias versões do tiro, sorteadas (sem repetir a anterior), com a altura e o
 	# volume variando um pouco a cada vez
