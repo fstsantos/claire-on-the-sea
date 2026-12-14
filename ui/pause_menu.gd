@@ -19,7 +19,8 @@ const PLANK_EMBOLDEN := 1.0
 const GOLD := Color(1.0, 0.86, 0.45)
 const MAGENTA := Color(0.82, 0.16, 0.52)
 
-var world: Node3D
+## A Claire (as opções de controle valem para ela).
+var player: CharacterBody3D
 
 var _settings: Dictionary
 var _menu: Control
@@ -40,7 +41,7 @@ func _ready() -> void:
 	# o jogo sempre abre em tela cheia, seja qual for a opção salva (F11 ou o menu
 	# Opções trocam durante o jogo); nos testes (--no-capture) fica em janela
 	_settings.fullscreen = not OS.get_cmdline_user_args().has("--no-capture")
-	Settings.apply(_settings, world.player)
+	Settings.apply(_settings, player)
 
 	_build_menu()
 
@@ -431,5 +432,5 @@ func _focus_first(page: Control) -> void:
 
 func _set_option(key: String, value: Variant) -> void:
 	_settings[key] = value
-	Settings.apply(_settings, world.player)
+	Settings.apply(_settings, player)
 	Settings.save_values(_settings)

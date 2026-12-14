@@ -114,7 +114,15 @@ const SHOT_SEA := 7.4
 const SHOT_BLEND := 11.8
 const CUT_END := 13.0
 
-var world: Node3D
+## Quem a missão usa (o world.gd passa tudo antes do add_child): a tela do jogo
+## (hud.gd, para letreiros e mensagens), o console (com ele aberto, a missão não
+## pega o teclado), o mar (sea.gd: level()), o farol, a Claire e o Cebola.
+var hud: CanvasLayer
+var console: CanvasLayer
+var sea: Node3D
+var lighthouse: StaticBody3D
+var player: CharacterBody3D
+var cebola: CharacterBody3D
 var state := AVAILABLE
 ## Onda atual (0, 1 ou 2), gravetos no ninho, pedradas e acertos.
 var wave := 0
@@ -186,9 +194,9 @@ var _told_bark := false
 
 
 func _ready() -> void:
-	_lh = world.lighthouse
-	_player = world.player
-	_cebola = world.cebola
+	_lh = lighthouse
+	_player = player
+	_cebola = cebola
 	_hud = MissionHud.new()
 	add_child(_hud)
 	_cam = Camera3D.new()
@@ -530,7 +538,7 @@ func _process(delta: float) -> void:
 	if _announce > 0.0:
 		_announce -= delta
 		if _announce <= 0.0 and state == AVAILABLE:
-			world.hud.show_message("Nova missão no farol: suba até o topo! (o ! dourado no mapa)", 7.0)
+			hud.show_message("Nova missão no farol: suba até o topo! (o ! dourado no mapa)", 7.0)
 	match state:
 		AVAILABLE:
 			if not _armed:
@@ -585,8 +593,8 @@ func start() -> void:
 	_cebola.scripted = true
 	_cebola.scripted_sit = false
 	_cebola.stay = false
-	world.hud.visible = false
-	world.hud.hide_hint = true
+	hud.visible = false
+	hud.hide_hint = true
 	_hud.cinematic(true)
 	_cam.fov = 55.0
 	_cam.make_current()
@@ -726,22 +734,22 @@ func _begin_playing() -> void:
 	_player.camera_rig.camera.make_current()
 	_hud.cinematic(false)
 	_hud.show_aim(true)
-	world.hud.visible = true
+	hud.visible = true
 	_cebola.scripted_sit = true
 	state = PLAYING
 	_t = 0.0
-	world.hud.show_big("Onda 1", 2.5)
+	hud.show_big("Onda 1", 2.5)
 	if mode().warn:
 		# no fácil o primeiro mergulho espera a explicação
 		_attack_timer = 6.0
-		world.hud.show_message("Mira dourada: atire! · clique ou Espaço · botão direito aproxima", 6.5)
+		hud.show_message("Mira dourada: atire! · clique ou Espaço · botão direito aproxima", 6.5)
 	else:
 		_attack_timer = 2.5
-		world.hud.show_message("Mire com o mouse · clique ou Espaço atira · botão direito aproxima", 6.0)
+		hud.show_message("Mire com o mouse · clique ou Espaço atira · botão direito aproxima", 6.0)
 
 
 func _input(event: InputEvent) -> void:
-	if state != CUTSCENE or world.console.is_open:
+	if state != CUTSCENE or console.is_open:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]:
 		get_viewport().set_input_as_handled()
@@ -751,7 +759,7 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if state != PLAYING and state != BETWEEN and state != FAILED:
 		return
-	if _player.controls_locked or world.console.is_open:
+	if _player.controls_locked or console.is_open:
 		return
 	# o clique que recaptura o mouse (depois do menu) não atira
 	if _player.camera_rig._capture and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -792,7 +800,7 @@ func _play(delta: float) -> void:
 			if _crossed(delta, 2.0):
 				_spawn_wave(wave, 120.0)
 			if _crossed(delta, 3.0):
-				world.hud.show_big("Onda %d" % (wave + 1), 2.5)
+				hud.show_big("Onda %d" % (wave + 1), 2.5)
 			if _t >= 5.0:
 				state = PLAYING
 				_t = 0.0
@@ -802,7 +810,7 @@ func _play(delta: float) -> void:
 				nest = 0
 				_clear_nest()
 				_spawn_wave(wave, 110.0)
-				world.hud.show_big("Onda %d" % (wave + 1), 2.5)
+				hud.show_big("Onda %d" % (wave + 1), 2.5)
 				state = PLAYING
 				_t = 0.0
 				_attack_timer = 3.0
@@ -849,7 +857,7 @@ func _send_attack(b: Node3D) -> void:
 		_bark.play()
 		if not _told_bark:
 			_told_bark = true
-			world.hud.show_message("Au au! O Cebola avisa: acerte o albatroz que está brilhando!", 5.5)
+			hud.show_message("Au au! O Cebola avisa: acerte o albatroz que está brilhando!", 5.5)
 
 
 ## O Cebola sentado olhando os albatrozes (o que mergulha, se tiver um); depois
@@ -887,7 +895,7 @@ func _wave_cleared() -> void:
 	if wave >= WAVES.size() - 1:
 		_complete()
 		return
-	world.hud.show_big("Onda %d concluída!" % (wave + 1), 2.6)
+	hud.show_big("Onda %d concluída!" % (wave + 1), 2.6)
 	wave += 1
 	nest = 0
 	_clear_nest()
@@ -900,16 +908,16 @@ func _complete() -> void:
 	_t = 0.0
 	_release = 3.0
 	_hud.show_aim(false)
-	world.hud.show_big("Missão cumprida!", 6.0)
+	hud.show_big("Missão cumprida!", 6.0)
 	var pct := 0 if shots == 0 else int(round(100.0 * hits / shots))
-	world.hud.show_message("Os albatrozes foram embora. Pedradas: %d · acertos: %d (%d%%)" % [shots, hits, pct], 9.0)
+	hud.show_message("Os albatrozes foram embora. Pedradas: %d · acertos: %d (%d%%)" % [shots, hits, pct], 9.0)
 
 
 func _fail() -> void:
 	state = FAILED
 	_t = 0.0
-	world.hud.show_big("O ninho ficou pronto!", 3.5)
-	world.hud.show_message("Os albatrozes tomaram o farol... A Claire desmancha o ninho: vamos de novo a onda %d!" % (wave + 1), 4.5)
+	hud.show_big("O ninho ficou pronto!", 3.5)
+	hud.show_message("Os albatrozes tomaram o farol... A Claire desmancha o ninho: vamos de novo a onda %d!" % (wave + 1), 4.5)
 	for b in _birds:
 		if not b.is_scared():
 			b.scare()
@@ -926,8 +934,8 @@ func _free_claire() -> void:
 	_cebola.scripted_sit = false
 	_hud.show_aim(false)
 	_hud.cinematic(false)
-	world.hud.visible = true
-	world.hud.hide_hint = false
+	hud.visible = true
+	hud.hide_hint = false
 
 
 func _update_status() -> void:
@@ -945,18 +953,18 @@ func _spawn_wave(w: int, far: float) -> void:
 	_to_spawn = 0
 	_boss_pending = spec.boss
 	var n: int = spec.count
-	var sea := sea_dir()
-	var side := sea.cross(Vector3.UP).normalized()
+	var seaward := sea_dir()
+	var side := seaward.cross(Vector3.UP).normalized()
 	var base := claire_spot()
 	for i in n:
 		var b := Albatross.new()
 		b.meshes = _bird_meshes
 		var row := (i + 1) / 2
 		var lr := 0.0 if i == 0 else (1.0 if i % 2 == 1 else -1.0)
-		b.pos = base + sea * (far + row * 6.0) + side * lr * row * 5.0 + Vector3.UP * (10.0 + randf_range(-1.5, 1.5))
+		b.pos = base + seaward * (far + row * 6.0) + side * lr * row * 5.0 + Vector3.UP * (10.0 + randf_range(-1.5, 1.5))
 		# lugar de cada um: espalhados na frente do farol, até 65° para cada lado
 		var ang := deg_to_rad(lerpf(-65.0, 65.0, (i + 0.5) / n) + randf_range(-6.0, 6.0))
-		var dir := sea.rotated(Vector3.UP, ang)
+		var dir := seaward.rotated(Vector3.UP, ang)
 		b.slot = base + dir * randf_range(m.dist[0], m.dist[1]) + Vector3.UP * randf_range(m.height[0], m.height[1])
 		b.orbit_r = randf_range(m.orbit[0], m.orbit[1])
 		b.orbit_dir = 1.0 if randf() < 0.5 else -1.0
@@ -964,7 +972,7 @@ func _spawn_wave(w: int, far: float) -> void:
 		b.arrive_speed = spec.speed
 		b.weave = spec.weave * m.weave
 		b.hit_base = m.hit_radius
-		b.vel = -sea * 11.0
+		b.vel = -seaward * 11.0
 		add_child(b)
 		_birds.append(b)
 
@@ -989,8 +997,8 @@ func _spawn_boss() -> void:
 	_birds.append(b)
 	_boss = b
 	_boss_furious = false
-	world.hud.show_big("O %s!" % BOSS_NAME, 3.5)
-	world.hud.show_message("O chefe dos albatrozes! Ele só desiste com %d pedradas!" % BOSS_HP, 4.5)
+	hud.show_big("O %s!" % BOSS_NAME, 3.5)
+	hud.show_message("O chefe dos albatrozes! Ele só desiste com %d pedradas!" % BOSS_HP, 4.5)
 	_boss_sounds()
 	_master_arrival.play()
 
@@ -1059,7 +1067,7 @@ func _twig_delivered(b: Node3D) -> void:
 	if nest >= nest_max():
 		_fail()
 	else:
-		world.hud.show_message("Um albatroz deixou um graveto no ninho! (%d de %d)" % [nest, nest_max()], 3.0)
+		hud.show_message("Um albatroz deixou um graveto no ninho! (%d de %d)" % [nest, nest_max()], 3.0)
 
 
 func _nearest_bird(p: Vector3) -> Node3D:
@@ -1185,7 +1193,7 @@ func _update_stones(delta: float) -> void:
 		var p1: Vector3 = p0 + s.vel * delta
 		s.age += delta
 		s.flown += p0.distance_to(p1)
-		var done: bool = s.age > 3.0 or p1.y < world.water_level()
+		var done: bool = s.age > 3.0 or p1.y < sea.level()
 		# acertou um albatroz?
 		for b in _birds:
 			if spent or b.is_scared() or b.mode == Albatross.HIT:
@@ -1242,7 +1250,7 @@ func _hit_bird(b: Node3D, dir: Vector3) -> void:
 	# o Albatroz Mestre grita mais grave e mais alto
 	_voice(_squawk, b.pos, 6.0, 0.72)
 	if scared:
-		world.hud.show_message("O %s desistiu!" % BOSS_NAME, 3.0)
+		hud.show_message("O %s desistiu!" % BOSS_NAME, 3.0)
 		return
 	var left := "Falta 1 pedrada." if b.hp == 1 else "Faltam %d pedradas." % b.hp
 	if b.hp <= BOSS_FURY_HP and not _boss_furious:
@@ -1250,12 +1258,12 @@ func _hit_bird(b: Node3D, dir: Vector3) -> void:
 		_boss_furious = true
 		b.speed *= BOSS_FURY
 		b.weave *= BOSS_FURY
-		world.hud.show_big("O %s ficou furioso!" % BOSS_NAME, 2.8)
-		world.hud.show_message("Cuidado, agora ele está mais rápido! " + left, 3.5)
+		hud.show_big("O %s ficou furioso!" % BOSS_NAME, 2.8)
+		hud.show_message("Cuidado, agora ele está mais rápido! " + left, 3.5)
 		if _master_roar:
 			_voice(_master_roar, b.pos, 4.0)
 	else:
-		world.hud.show_message("Acertou o %s! %s" % [BOSS_NAME, left], 2.5)
+		hud.show_message("Acertou o %s! %s" % [BOSS_NAME, left], 2.5)
 
 
 # --- console ---
@@ -1274,7 +1282,7 @@ func jump_to_wave(n: int) -> void:
 	nest = 0
 	_clear_nest()
 	_spawn_wave(wave, 70.0)
-	world.hud.show_big("Onda %d" % (wave + 1), 2.5)
+	hud.show_big("Onda %d" % (wave + 1), 2.5)
 	state = PLAYING
 	_t = 0.0
 	_attack_timer = 3.0

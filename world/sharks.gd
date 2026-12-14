@@ -66,8 +66,11 @@ const SPECIES := [
 	},
 ]
 
-var world: Node3D
+## O mar (sea.gd: level()) e o terreno, de populate().
+var sea: Node3D
 var terrain: Node3D
+## A Claire: os tubarões se afastam dela (e o console mede a distância).
+var player: Node3D
 ## Multiplicador de velocidade de todos os tubarões (console).
 var speed_scale := 1.0
 
@@ -78,8 +81,8 @@ var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 
 
-func populate(p_world: Node3D, p_terrain: Node3D, rng: RandomNumberGenerator) -> void:
-	world = p_world
+func populate(p_sea: Node3D, p_terrain: Node3D, rng: RandomNumberGenerator) -> void:
+	sea = p_sea
 	terrain = p_terrain
 	_rng = rng
 	for i in SPECIES.size():
@@ -163,8 +166,7 @@ func remove(index := -1) -> int:
 
 func _process(delta: float) -> void:
 	_t += delta
-	var wl: float = world.water_level()
-	var player: Node3D = world.player
+	var wl: float = sea.level()
 	for s in _sharks:
 		var pos: Vector3 = s.pos
 		var yaw: float = s.yaw

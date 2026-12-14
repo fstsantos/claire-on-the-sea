@@ -35,8 +35,9 @@ const LAYER := 4
 ## Segundos parado com a Claire parada até ele sentar.
 const SIT_AFTER := 7.0
 
-## O mundo (world.gd) fornece water_level() e ground_height().
-var world: Node
+## O mar (sea.gd: level()) e o terreno (terrain.gd: height(x, z)).
+var sea: Node3D
+var terrain: Node3D
 var player: CharacterBody3D
 var model: Node3D
 var swimming := false
@@ -102,11 +103,11 @@ func come() -> void:
 	_far_time = 0.0
 	_last_ppos = player.global_position
 	_settled = true
-	swimming = world.water_level() - global_position.y > SWIM_ENTER
+	swimming = sea.level() - global_position.y > SWIM_ENTER
 
 
 func _physics_process(delta: float) -> void:
-	if player == null or world == null:
+	if player == null or sea == null:
 		return
 	var ppos := player.global_position
 	if scripted:
@@ -204,9 +205,9 @@ func _physics_process(delta: float) -> void:
 	var horizontal := _flat(velocity).move_toward(desired, ACCEL * delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
-	var surface: float = world.water_level()
+	var surface: float = sea.level()
 	var depth := surface - global_position.y
-	var ground: float = world.ground_height(global_position)
+	var ground: float = terrain.height(global_position.x, global_position.z)
 	if not swimming and depth > SWIM_ENTER:
 		swimming = true
 	elif swimming and (ground > surface - SWIM_EXIT or (is_on_floor() and depth < SWIM_EXIT)):
@@ -345,8 +346,8 @@ func _jump_with_claire(delta: float) -> void:
 func _ground_at(p: Vector3, ref_y: float) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, ref_y + 1.0, p.z), Vector3(p.x, ref_y - 40.0, p.z), SOLID_MASK, [get_rid(), player.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	var y: float = hit.position.y if not hit.is_empty() else world.ground_height(p)
-	y = maxf(y, world.water_level() - SWIM_FLOAT)
+	var y: float = hit.position.y if not hit.is_empty() else terrain.height(p.x, p.z)
+	y = maxf(y, sea.level() - SWIM_FLOAT)
 	return Vector3(p.x, y + 0.02, p.z)
 
 

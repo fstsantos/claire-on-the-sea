@@ -42,8 +42,13 @@ const QUEST := Color(1.0, 0.76, 0.18)
 ## Espessura do aro (a mesma do shader), em fração do raio.
 const RIM := 0.06
 
-## O mundo (world.gd): de onde vêm a Claire e a câmera.
-var world: Node3D
+## A Claire (de onde vêm a posição, o giro da câmera e para onde ela olha), o
+## mar (sea.gd: level(), para afastar o zoom quando ela está no alto), a sereia
+## (marca do /canto-da-sereia) e a missão do farol (marca "!"; pode chegar depois).
+var player: CharacterBody3D
+var sea: Node3D
+var mermaid: Node3D
+var mission: Node
 ## Imagem feita por bake().
 var map_image: Image
 ## Mostra onde está a sereia (/canto-da-sereia).
@@ -234,15 +239,14 @@ func _draw_arrow() -> void:
 
 
 func _process(delta: float) -> void:
-	if world == null or world.player == null:
+	if player == null or sea == null:
 		return
-	var player: CharacterBody3D = world.player
 	var cam_yaw: float = player.camera_rig.rotation.y
 	var face: float = player.model.rotation.y
 
 	# zoom: afasta com a velocidade e com a altura (no farol, voando)
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
-	var high: float = player.global_position.y - world.water_level() - 2.0
+	var high: float = player.global_position.y - sea.level() - 2.0
 	var want := ZOOM_NEAR + clampf(speed - 4.0, 0.0, 30.0) * 2.4 + clampf(high, 0.0, 60.0) * 0.8
 	_radius = lerpf(_radius, clampf(want, ZOOM_NEAR, ZOOM_FAR), 1.0 - exp(-1.5 * delta))
 
@@ -257,9 +261,7 @@ func _process(delta: float) -> void:
 	_north.position = Vector2(r, r) + dir * r * 0.97 - _north.size * 0.5
 
 	_mark_time += delta
-	var mermaid: Node3D = world.mermaid
 	_update_mark("sereia", show_mermaid and mermaid != null, mermaid.global_position if mermaid else Vector3.ZERO, cam_yaw, player.global_position)
-	var mission: Node = world.get("mission")
 	var quest: bool = mission != null and mission.marker_visible()
 	_update_mark("missao", quest, mission.marker_position() if quest else Vector3.ZERO, cam_yaw, player.global_position)
 

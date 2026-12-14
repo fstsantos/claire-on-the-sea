@@ -35,8 +35,9 @@ const SWIM_FLOAT := 0.72
 @onready var model: Node3D = $Model
 @onready var camera_rig: Node3D = $CameraRig
 
-## O mundo (world.gd) fornece water_level() e ground_height().
-var world: Node
+## O mar (sea.gd: level()) e o terreno (terrain.gd: height(x, z)).
+var sea: Node3D
+var terrain: Node3D
 var swimming := false
 var underwater := false
 var spawn_point := Vector3.ZERO
@@ -59,6 +60,14 @@ var _vault_time := 0.0
 var _vault_dir := Vector3.ZERO
 
 
+## Pose parada (o começo do jogo): ela virada para `yaw`, a câmera atrás dela
+## girada para `camera_yaw` e inclinada `pitch_deg` graus (positivo olha para cima).
+func pose(yaw: float, camera_yaw: float, pitch_deg: float) -> void:
+	model.rotation.y = yaw
+	camera_rig.rotation.y = camera_yaw
+	camera_rig.arm.rotation.x = deg_to_rad(pitch_deg)
+
+
 func _physics_process(delta: float) -> void:
 	if scripted:
 		velocity = Vector3.ZERO
@@ -76,9 +85,10 @@ func _physics_process(delta: float) -> void:
 
 	var surface := -1000.0
 	var ground := -1000.0
-	if world:
-		surface = world.water_level()
-		ground = world.ground_height(global_position)
+	if sea:
+		surface = sea.level()
+	if terrain:
+		ground = terrain.height(global_position.x, global_position.z)
 	var depth := surface - global_position.y
 
 	if not swimming and depth > SWIM_ENTER:

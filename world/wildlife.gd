@@ -7,6 +7,16 @@ var school_centers: Array[Vector3] = []
 var _t := 0.0
 
 
+## Oito cardumes em lugares sorteados na planta da ilha (island_plan.gd), perto
+## do fundo, entre 2,5 e 9 m de profundidade.
+func populate(plan: RefCounted) -> void:
+	var colors := [Color(1.0, 0.55, 0.15), Color(0.95, 0.85, 0.2), Color(0.3, 0.7, 1.0), Color(1.0, 0.4, 0.55)]
+	for i in 8:
+		var p: Vector3 = plan.spot(-9.0, -2.5, 12.0, 170.0)
+		if p.is_finite():
+			add_school(p + Vector3(0, 1.2, 0), 9, colors[i % colors.size()])
+
+
 func _mat(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color

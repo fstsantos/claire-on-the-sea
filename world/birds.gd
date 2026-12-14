@@ -110,8 +110,12 @@ class Group:
 	var yaw := 0.0
 
 
-var world: Node3D
+## O mar (sea.gd: level()) e o céu (day_cycle.gd: daylight), de setup().
+var sea: Node3D
+var day_cycle: Node3D
 var terrain: Node3D
+## A Claire: os pássaros fogem dela e só fazem barulho perto dela.
+var player: Node3D
 ## Lugares para pousar: {pos, kind ("palm", "post", "rail"), yaw, taken}.
 var perches: Array = []
 ## Flores dos arbustos, para os beija-flores: [posição, normal].
@@ -139,14 +143,15 @@ var _splash_sounds: Array[AudioStreamPlayer3D] = []
 var _splash_i := 0
 
 
-func setup(p_world: Node3D, p_terrain: Node3D, p_perches: Array, p_flowers: Array, p_obstacles: Array, rng_seed := 4242) -> void:
-	world = p_world
+func setup(p_sea: Node3D, p_day_cycle: Node3D, p_terrain: Node3D, p_perches: Array, p_flowers: Array, p_obstacles: Array, rng_seed := 4242) -> void:
+	sea = p_sea
+	day_cycle = p_day_cycle
 	terrain = p_terrain
 	perches = p_perches
 	flowers = p_flowers
 	obstacles = p_obstacles
 	_rng.seed = rng_seed
-	_wl = world.water_level()
+	_wl = sea.level()
 	_build_shore()
 	_build_sound()
 	_build_splashes()
@@ -553,7 +558,7 @@ static func _ease(rate: float, delta: float) -> float:
 
 
 func _night(b: Bird) -> bool:
-	return world.daylight < 0.12 + 0.18 * b.seed
+	return day_cycle.daylight < 0.12 + 0.18 * b.seed
 
 
 func _scared(b: Bird) -> bool:
@@ -1096,7 +1101,7 @@ func _spawn_flock(index: int, around: Vector3) -> int:
 ## Ponto da beira d'água para este maçarico (cada um na sua altura e no seu lugar).
 func _waterline(g: Group, b: Bird) -> Vector3:
 	var ang: float = g.angle + b.slot.x / maxf(_shore_r(g.angle), 20.0)
-	var want: float = _wl + 0.025 + b.slot.y + (0.6 if world.daylight < 0.2 else 0.0)
+	var want: float = _wl + 0.025 + b.slot.y + (0.6 if day_cycle.daylight < 0.2 else 0.0)
 	var off := -0.5
 	for k in 3:
 		var p := _shore_point(ang, off)
@@ -1105,7 +1110,7 @@ func _waterline(g: Group, b: Bird) -> Vector3:
 
 
 func _flock_step(g: Group, delta: float) -> void:
-	var night: bool = world.daylight < 0.2
+	var night: bool = day_cycle.daylight < 0.2
 	if not g.flying:
 		g.timer -= delta
 		if g.timer <= 0.0:
@@ -1192,7 +1197,7 @@ func _sanderling(b: Bird, delta: float) -> void:
 		REST:
 			b.legs = 1.0
 			b.flapping = false
-			b.sleep = move_toward(b.sleep, 1.0 if world.daylight < 0.2 else 0.0, delta * 0.5)
+			b.sleep = move_toward(b.sleep, 1.0 if day_cycle.daylight < 0.2 else 0.0, delta * 0.5)
 			b.pitch = lerpf(b.pitch, 0.0, _ease(3.0, delta))
 			b.act_timer -= delta
 			if b.act_timer <= 0.0 or not b.walk_to.is_finite():
@@ -1250,7 +1255,7 @@ func _pair_step(g: Group, delta: float) -> void:
 				return
 		g.flying = false
 		return
-	if world.daylight >= 0.2:
+	if day_cycle.daylight >= 0.2:
 		g.timer -= delta
 	var scared := false
 	for b in g.birds:
@@ -1550,11 +1555,11 @@ func _splash_at(p: Vector3, strength: float) -> void:
 # --- quadro a quadro ---
 
 func _process(delta: float) -> void:
-	if world == null:
+	if sea == null:
 		return
 	_t += delta
-	_wl = world.water_level()
-	_player_pos = world.player.global_position if world.player else Vector3.INF
+	_wl = sea.level()
+	_player_pos = player.global_position if player else Vector3.INF
 	for g in _groups:
 		if g.birds.is_empty():
 			continue

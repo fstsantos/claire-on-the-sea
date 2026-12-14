@@ -164,8 +164,15 @@ genérico do Windows na barra de tarefas.
 
 ```
 world/      a ilha, o mar, o céu, os bichos, as casas e os sons
-  world.gd          monta o mundo inteiro e cuida dos eventos
+  world.gd          monta o mundo: cria cada parte abaixo e liga uma na outra
+  day_cycle.gd      o céu, o sol, a lua, a névoa e o relógio do dia
   terrain.gd        o formato da ilha e do fundo do mar
+  sea.gd            o mar: água, maré, barulho das ondas, respingos e correnteza
+  island_plan.gd    o sorteio dos lugares (é o que faz a ilha sair sempre igual)
+  landmarks.gd      onde ficam o píer, a cabana, o farol, a mansão da sereia e o guarda-sol
+  scenery.gd        as palmeiras, pedras, arbustos com flores, corais e o capim
+  shell_hunt.gd     a caça às conchas: espalhar, contar e o "plim"
+  soundscape.gd     as músicas (abertura, farol e sereia) e o volume geral
   props.gd          palmeiras, pedras, píer, guarda-sol...
   hut.gd            a cabana "Lagoa Azul"
   lighthouse.gd     o farol (escada caracol, lanterna e varanda)

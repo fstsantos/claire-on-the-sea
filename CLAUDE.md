@@ -50,13 +50,31 @@ Windows no fim de cada resposta.
 
 - `ui/splash.tscn` é a primeira cena (logo do Pereira Games); ela carrega
   `world/main.tscn`, cujo script é `world/world.gd`.
-- **`world/world.gd` monta tudo no `_ready()`**: terreno, mar, céu, construções,
-  vegetação, bichos, sons, HUD, Claire, Cebola, console, menu de pausa, missão e
-  abertura. Também guarda o relógio do dia (`time_of_day`, `daylight`, `dusk`), a maré
-  (`water_level()`), a altura do chão (`ground_height()`), `places` (para o `/tp`),
-  `counts` (para o `/status`), poleiros dos pássaros e formas do minimapa.
-- **Não há autoloads.** Cada sistema recebe `world` (e às vezes `player`) por
-  atributo e lê o que precisa dele: `mission.world = self`, `cebola.player = player`...
+- **`world/world.gd` só monta e liga**: no `_ready()` cria cada módulo na ordem
+  certa, passa a cada um só o que ele usa e conecta os sinais entre eles (HUD,
+  mensagens). Não tem lógica de jogo. Os módulos:
+  - `day_cycle.gd`: céu, sol, lua, névoa e relógio (`time_of_day`, `daylight`, `dusk`,
+    `set_time()`, `clock_text()`, sinal `clock_changed`);
+  - `sea.gd`: água e maré (`level()`), som das ondas, respingos, esteira, correnteza
+    e o sinal `underwater_changed`;
+  - `island_plan.gd`: o sorteador da ilha (`seed = 20261114`, `spot()`, áreas livres) e
+    o que a montagem anota: `places` (para o `/tp`), `counts` (para o `/status`),
+    poleiros e flores dos pássaros, obstáculos e formas do minimapa;
+  - `landmarks.gd` (píer, cabana, farol, mansão da sereia, guarda-sol) e `scenery.gd`
+    (palmeiras, pedras, arbustos com flores, corais, capim);
+  - `shell_hunt.gd`: as conchas (placar, "plim", mensagens);
+  - `soundscape.gd`: músicas (abertura, farol, sereia), eco do farol e limitador.
+- **A ordem da montagem importa.** Construções, cenário, cardumes e conchas gastam o
+  mesmo sorteador, nessa ordem: mudar a ordem (ou sortear algo a mais no meio) muda a
+  ilha inteira. Quem se mexe a cada quadro (céu, mar) é montado antes da Claire e dos
+  bichos, que leem a altura da água.
+- **Não há autoloads, e ninguém recebe o `world`** (só o console, que é a ferramenta
+  de teste e enxerga tudo por ele: `world.sea`, `world.day_cycle`, `world.shell_hunt`,
+  `world.plan`...). Cada sistema recebe por atributo só o que usa e avisa por sinais:
+  `player.sea`/`player.terrain`, `birds.setup(sea, day_cycle, terrain, ...)`,
+  `mission.hud`/`mission.sea`/`mission.player`..., `minimap.player`/`minimap.mission`.
+  Sistema novo: um arquivo novo, que recebe o que precisa no `world.gd` e fala com a
+  tela por sinal (como `sea.message` e `shell_hunt.message` → `hud.show_message`).
 - Os scripts são carregados com `preload` em constantes (`const Hut := preload(...)`);
   quase nenhum usa `class_name`.
 - Dois tipos de script:
@@ -80,11 +98,12 @@ Windows no fim de cada resposta.
 - Indentação com **tabs**, tipagem estática (`var x := 1.0`, `-> void`), como o resto.
 - `##` para comentários de documentação acima de constantes, variáveis e funções;
   explicam *o quê e por quê* em português simples.
-- Números mágicos viram constantes com comentário (veja o topo de `world.gd`).
+- Números mágicos viram constantes com comentário (veja o topo de `day_cycle.gd` e `sea.gd`).
 - Aleatoriedade com `RandomNumberGenerator` semeado quando o resultado precisa ser
   igual em toda partida (a ilha usa `seed = 20261114`).
-- Prefira arquivos novos a inchar os grandes (`lighthouse_interior.gd`, `birds.gd`,
-  `mission_albatross.gd`, `world.gd` já passam de 1000 linhas).
+- Prefira arquivos novos a inchar os grandes (`lighthouse_interior.gd`, `birds.gd` e
+  `mission_albatross.gd` já passam de 1000 linhas). O `world.gd` só monta: lógica
+  nova não entra nele.
 
 ## Commits
 

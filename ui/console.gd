@@ -286,6 +286,11 @@ func _dist(p: Vector3) -> float:
 	return p.distance_to(world.player.global_position)
 
 
+## Altura do chão em p (o terreno; ignora o que está em cima dele).
+func _ground(p: Vector3) -> float:
+	return world.terrain.height(p.x, p.z)
+
+
 # --- comandos ---
 
 func _cmd_help(_a: Array[String]) -> void:
@@ -336,15 +341,15 @@ func _cmd_status(a: Array[String]) -> void:
 
 func _status_world() -> void:
 	_title("MUNDO")
-	var t := int(world.play_time)
+	var t := int(world.day_cycle.play_time)
 	_print("Tempo de jogo %02d:%02d · %d FPS · escala de tempo %.2fx · %d nós na cena" % [
 		t / 60, t % 60, int(Engine.get_frames_per_second()), Engine.time_scale, get_tree().get_node_count()])
 	_print("Mar: nível agora %.2f m (base %.2f, maré ±%.2f) · correnteza a partir de %d m do centro" % [
-		world.water_level(), world.tide_base, world.TIDE_RANGE, int(world.SEA_LIMIT)])
-	var rot: Vector3 = world.sun.rotation_degrees
+		world.sea.level(), world.sea.tide_base, world.sea.TIDE_RANGE, int(world.sea.SEA_LIMIT)])
+	var rot: Vector3 = world.day_cycle.sun.rotation_degrees
 	_print("Hora %s (%s, dia de %s min) · sol: elevação %.0f° · direção %.0f° · luz %.2f · névoa %.2fx" % [
-		world.clock_text(), "relógio andando" if world.clock_running else "relógio parado", String.num(world.day_minutes, 1),
-		-rot.x, rot.y, world.sun.light_energy, world.fog_scale])
+		world.day_cycle.clock_text(), "relógio andando" if world.day_cycle.clock_running else "relógio parado", String.num(world.day_cycle.day_minutes, 1),
+		-rot.x, rot.y, world.day_cycle.sun.light_energy, world.day_cycle.fog_scale])
 	_print("Terreno: %d × %d m · ilha com raio ~%d m · ilhota em (%d, %d)" % [
 		int(Terrain.SIZE), int(Terrain.SIZE), int(Terrain.ISLAND_RADIUS), int(Terrain.ISLET_POS.x), int(Terrain.ISLET_POS.y)])
 
@@ -369,7 +374,7 @@ func _status_claire() -> void:
 		state = "andando"
 	_print("Posição %s · %s · %.1f m/s" % [_v(pos), state, speed])
 	_print("Chão aqui em %.1f m · %.0f m do centro da ilha · velocidade %.1fx · pulo %.1fx" % [
-		world.ground_height(pos), Vector2(pos.x, pos.z).length(), p.speed_mult, p.jump_mult])
+		_ground(pos), Vector2(pos.x, pos.z).length(), p.speed_mult, p.jump_mult])
 
 
 func _status_cebola() -> void:
@@ -389,7 +394,7 @@ func _status_cebola() -> void:
 
 
 func _where(p: Vector3) -> String:
-	var ground: float = world.ground_height(p)
+	var ground: float = _ground(p)
 	if p.y - ground > 1.2:
 		return "píer"
 	if ground < -0.3:
@@ -400,8 +405,8 @@ func _where(p: Vector3) -> String:
 
 
 func _status_shells() -> void:
-	var left: Array = world.shells()
-	_title("CONCHAS — %d coletadas de %d · %d restantes" % [world.shells_found, world.shells_total, left.size()])
+	var left: Array = world.shell_hunt.all()
+	_title("CONCHAS — %d coletadas de %d · %d restantes" % [world.shell_hunt.found, world.shell_hunt.total, left.size()])
 	if left.is_empty():
 		return
 	_print("[color=%s]  nº  posição (x, y, z)            distância  onde[/color]" % C_DIM)
@@ -427,7 +432,7 @@ func _status_sharks() -> void:
 		var s: Dictionary = list[i]
 		var p: Vector3 = s.pos
 		_print("  %2d  %-20s %4.1f m  %s  %4.1f m  %3.1f m/s  %6.0f m" % [
-			i + 1, s.name, s.len, _v(p), world.water_level() - p.y, s.speed * world.sharks.speed_scale, _dist(p)])
+			i + 1, s.name, s.len, _v(p), world.sea.level() - p.y, s.speed * world.sharks.speed_scale, _dist(p)])
 
 
 ## Espécie de pássaro pelo nome digitado (ou -1).
@@ -458,7 +463,7 @@ func _status_birds(only := -1) -> void:
 		var limit := mine.size() if only >= 0 else mini(mine.size(), 4)
 		for k in limit:
 			var b = mine[k]
-			_print("     %s  %-14s  %3.0f m de altura  %6.0f m" % [_v(b.pos), bd.state_name(b), b.pos.y - world.ground_height(b.pos), _dist(b.pos)])
+			_print("     %s  %-14s  %3.0f m de altura  %6.0f m" % [_v(b.pos), bd.state_name(b), b.pos.y - _ground(b.pos), _dist(b.pos)])
 		if limit < mine.size():
 			_print("     ... e mais %d (veja /status %s)" % [mine.size() - limit, norm(kinds[i].name).split("-")[0]])
 
@@ -475,8 +480,8 @@ func _status_wildlife() -> void:
 func _status_scenery() -> void:
 	_title("CENÁRIO")
 	var parts: Array[String] = []
-	for key in world.counts:
-		parts.append("%s %d" % [key, world.counts[key]])
+	for key in world.plan.counts:
+		parts.append("%s %d" % [key, world.plan.counts[key]])
 	_print("  " + " · ".join(parts))
 
 
@@ -492,7 +497,7 @@ func _cmd_tp(a: Array[String]) -> void:
 			dest = Vector3(a[0].to_float(), a[1].to_float(), a[2].to_float())
 		elif a.size() == 2 and a[1].is_valid_float():
 			dest = Vector3(a[0].to_float(), -100.0, a[1].to_float())
-			dest.y = maxf(world.ground_height(dest), world.water_level() - 0.7)
+			dest.y = maxf(_ground(dest), world.sea.level() - 0.7)
 		else:
 			_usage("tp")
 			return
@@ -506,7 +511,7 @@ func _cmd_tp(a: Array[String]) -> void:
 		dest = dog.global_position + Vector3(back.x, 0.0, back.z).normalized() * 1.6
 		label = "o Cebola"
 	elif key.begins_with("concha"):
-		var left: Array = world.shells()
+		var left: Array = world.shell_hunt.all()
 		if left.is_empty():
 			_err("Não há conchas no mundo.")
 			return
@@ -550,15 +555,15 @@ func _cmd_tp(a: Array[String]) -> void:
 		if world.birds.state_name(best) not in ["pousado", "boiando"]:
 			dest.y = -100.0
 		label = "o " + best.sp.name.to_lower() if not best.sp.name.begins_with("Garça") and not best.sp.name.begins_with("Arara") else "a " + best.sp.name.to_lower()
-	elif world.places.has(key):
-		dest = world.places[key]
+	elif world.plan.places.has(key):
+		dest = world.plan.places[key]
 		label = key
 	else:
 		_usage("tp")
 		return
 	dest.x = clampf(dest.x, -310.0, 310.0)
 	dest.z = clampf(dest.z, -310.0, 310.0)
-	dest.y = maxf(dest.y, world.ground_height(dest)) + 0.25
+	dest.y = maxf(dest.y, _ground(dest)) + 0.25
 	world.player.global_position = dest
 	world.player.velocity = Vector3.ZERO
 	_ok("Claire levada para %s: %s" % [label, _v(dest)])
@@ -715,8 +720,8 @@ func _cmd_spawn(a: Array[String]) -> void:
 			if i > 0:
 				var ang := _rng.randf() * TAU
 				p = here + Vector3(cos(ang), 0.0, sin(ang)) * _rng.randf_range(3.0, 14.0)
-			world.add_shell_at(p.x, p.z)
-		_ok("%d concha(s) criada(s). Agora são %d no mundo." % [n, world.shells().size()])
+			world.shell_hunt.add_at(p.x, p.z)
+		_ok("%d concha(s) criada(s). Agora são %d no mundo." % [n, world.shell_hunt.all().size()])
 	elif kind.begins_with("passaro") or kind.begins_with("ave") or _bird_index(kind) >= 0:
 		var generic := _bird_index(kind) < 0
 		var index := _bird_index(norm(a[1])) if generic and a.size() > 1 else _bird_index(kind)
@@ -731,7 +736,7 @@ func _cmd_spawn(a: Array[String]) -> void:
 		else:
 			_ok("%d × %s perto da Claire. Agora são %d pássaros." % [made, world.birds.species()[index].name, world.birds.count()])
 	elif kind.begins_with("cardume") or kind.begins_with("peixe"):
-		var ground: float = world.ground_height(here)
+		var ground: float = _ground(here)
 		if ground > -1.8:
 			_err("Aqui é raso demais para um cardume; vá para onde o fundo passa de 1,8 m.")
 			return
@@ -740,7 +745,7 @@ func _cmd_spawn(a: Array[String]) -> void:
 		for i in n:
 			var off := Vector3(_rng.randf_range(-6.0, 6.0), 0.0, _rng.randf_range(-6.0, 6.0)) if i > 0 else Vector3.ZERO
 			var p := here + off
-			var g: float = world.ground_height(p)
+			var g: float = _ground(p)
 			if g > -1.8:
 				p = here
 				g = ground
@@ -764,7 +769,7 @@ func _cmd_remove(a: Array[String]) -> void:
 				return
 		_ok("%d tubarão(ões) removido(s). Restam %d." % [world.sharks.remove(index), world.sharks.all().size()])
 	elif kind.begins_with("concha"):
-		_ok("%d concha(s) removida(s)." % world.remove_shells())
+		_ok("%d concha(s) removida(s)." % world.shell_hunt.remove_all())
 	elif kind.begins_with("passaro") or kind.begins_with("ave") or _bird_index(kind) >= 0:
 		var index := _bird_index(kind)
 		if index < 0 and a.size() > 1:
@@ -777,27 +782,27 @@ func _cmd_remove(a: Array[String]) -> void:
 		_ok("%d peixe(s) removido(s)." % world.wildlife.clear_fish())
 	elif kind == "tudo":
 		_ok("Removidos: %d tubarões, %d conchas, %d pássaros, %d peixes." % [
-			world.sharks.remove(-1), world.remove_shells(), world.birds.remove(-1), world.wildlife.clear_fish()])
+			world.sharks.remove(-1), world.shell_hunt.remove_all(), world.birds.remove(-1), world.wildlife.clear_fish()])
 	else:
 		_usage("remover")
 
 
 func _cmd_collect(a: Array[String]) -> void:
-	var left: Array = world.shells()
+	var left: Array = world.shell_hunt.all()
 	if left.is_empty():
 		_err("Não há conchas para coletar.")
 		return
 	if a.size() > 0 and norm(a[0]).begins_with("tod"):
 		for s in left:
-			world.collect_shell(s)
-		_ok("%d concha(s) coletada(s). Total: %d de %d." % [left.size(), world.shells_found, world.shells_total])
+			world.shell_hunt.collect(s)
+		_ok("%d concha(s) coletada(s). Total: %d de %d." % [left.size(), world.shell_hunt.found, world.shell_hunt.total])
 		return
 	var shell := _pick_shell(left, a, 0)
 	if shell == null:
 		_err("Concha inexistente; há %d (veja /status conchas)." % left.size())
 		return
-	world.collect_shell(shell)
-	_ok("Concha coletada. Total: %d de %d." % [world.shells_found, world.shells_total])
+	world.shell_hunt.collect(shell)
+	_ok("Concha coletada. Total: %d de %d." % [world.shell_hunt.found, world.shell_hunt.total])
 
 
 func _cmd_speed(a: Array[String]) -> void:
@@ -840,33 +845,33 @@ func _cmd_sun(a: Array[String]) -> void:
 		_usage("sol")
 		return
 	var elevation := clampf(a[0].to_float(), -10.0, 90.0)
-	var direction: float = world.sun.rotation_degrees.y
+	var direction: float = world.day_cycle.sun.rotation_degrees.y
 	if a.size() > 1 and a[1].is_valid_float():
 		direction = a[1].to_float()
-	world.clock_running = false
-	world.set_sun(elevation, direction)
+	world.day_cycle.clock_running = false
+	world.day_cycle.set_sun(elevation, direction)
 	_ok("Sol a %.0f° de elevação, direção %.0f°. Relógio parado (/hora continuar volta o dia)." % [elevation, direction])
 
 
 func _cmd_clock(a: Array[String]) -> void:
 	if a.is_empty():
 		_ok("São %s · um dia dura %s min · relógio %s." % [
-			world.clock_text(), String.num(world.day_minutes, 1), "andando" if world.clock_running else "parado"])
+			world.day_cycle.clock_text(), String.num(world.day_cycle.day_minutes, 1), "andando" if world.day_cycle.clock_running else "parado"])
 		return
 	var arg := norm(a[0])
 	if arg == "parar" or arg == "pausar":
-		world.clock_running = false
-		_ok("Relógio parado às %s." % world.clock_text())
+		world.day_cycle.clock_running = false
+		_ok("Relógio parado às %s." % world.day_cycle.clock_text())
 	elif arg == "continuar" or arg == "andar":
-		world.clock_running = true
-		world.set_time(world.time_of_day)
-		_ok("Relógio andando de novo (%s)." % world.clock_text())
+		world.day_cycle.clock_running = true
+		world.day_cycle.set_time(world.day_cycle.time_of_day)
+		_ok("Relógio andando de novo (%s)." % world.day_cycle.clock_text())
 	elif arg == "dia":
 		if a.size() < 2 or not a[1].is_valid_float() or a[1].to_float() <= 0.0:
 			_usage("hora")
 			return
-		world.day_minutes = clampf(a[1].to_float(), 1.0, 1440.0)
-		_ok("Agora um dia inteiro dura %s min." % String.num(world.day_minutes, 1))
+		world.day_cycle.day_minutes = clampf(a[1].to_float(), 1.0, 1440.0)
+		_ok("Agora um dia inteiro dura %s min." % String.num(world.day_cycle.day_minutes, 1))
 	else:
 		var parts := arg.replace("h", ":").split(":", false)
 		if parts.is_empty() or not parts[0].is_valid_int() or (parts.size() > 1 and not parts[1].is_valid_int()):
@@ -876,25 +881,25 @@ func _cmd_clock(a: Array[String]) -> void:
 		if hours < 0.0 or hours >= 24.0:
 			_usage("hora")
 			return
-		world.set_time(hours)
-		_ok("Agora são %s." % world.clock_text())
+		world.day_cycle.set_time(hours)
+		_ok("Agora são %s." % world.day_cycle.clock_text())
 
 
 func _cmd_tide(a: Array[String]) -> void:
 	if a.is_empty() or not a[0].is_valid_float():
 		_usage("mare")
 		return
-	world.tide_base = clampf(a[0].to_float(), -4.0, 6.0)
-	_ok("Nível do mar: %.2f m." % world.tide_base)
+	world.sea.tide_base = clampf(a[0].to_float(), -4.0, 6.0)
+	_ok("Nível do mar: %.2f m." % world.sea.tide_base)
 
 
 func _cmd_fog(a: Array[String]) -> void:
 	if a.is_empty() or not a[0].is_valid_float():
 		_usage("nevoa")
 		return
-	world.fog_scale = clampf(a[0].to_float(), 0.0, 40.0)
-	world.refresh_fog()
-	_ok("Névoa: %.2fx" % world.fog_scale)
+	world.day_cycle.fog_scale = clampf(a[0].to_float(), 0.0, 40.0)
+	world.day_cycle.refresh_fog()
+	_ok("Névoa: %.2fx" % world.day_cycle.fog_scale)
 
 
 func _cmd_time(a: Array[String]) -> void:
