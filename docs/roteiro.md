@@ -45,15 +45,26 @@ A ordem é a da história. Cada missão vira uma ou mais tarefas lá embaixo.
 ### Base técnica (fazer primeiro: deixa o trabalho em paralelo possível)
 
 - [ ] **T1. Missões se montam sozinhas.**
-  - **Objetivo:** criar uma missão nova sem mexer na lógica do `world.gd`.
-  - **O que fazer:** uma pasta `world/missions/` e uma lista de missões que o `world.gd`
-    percorre no `_ready()`. Cada missão recebe `world`, marca o seu "!" no minimapa e
-    registra os próprios comandos no console. Mover `mission_albatross.gd` para esse
-    formato sem mudar nada do que o jogador vê.
-  - **Arquivos:** `world/world.gd`, `world/mission_albatross.gd`, `ui/console.gd`,
-    `ui/minimap.gd`.
+  - **Objetivo:** criar uma missão nova sem mexer no `world.gd`, no console nem no
+    minimapa.
+  - **O que fazer:**
+    - uma pasta `world/missions/` com as missões e a lista delas (num arquivo da própria
+      pasta, para missão nova não mexer no `world.gd`); o `world.gd` percorre a lista
+      no `_ready()` e monta cada uma;
+    - cada missão continua recebendo por atributo só o que usa (hud, mar, Claire,
+      Cebola, farol...), como hoje: **ninguém recebe o `world`** (veja "Arquitetura" no
+      `CLAUDE.md`);
+    - o minimapa mostra o "!" de todas as missões da lista (`marker_visible()` e
+      `marker_position()`, que a missão dos albatrozes já tem);
+    - cada missão diz os próprios comandos de console (nomes, uso, descrição e a função
+      que roda), e o console registra os de todas;
+    - mover `mission_albatross.gd` para esse formato sem mudar nada do que o jogador vê.
+  - **Arquivos:** `world/world.gd`, `world/mission_albatross.gd` (vai para
+    `world/missions/`), `ui/console.gd`, `ui/minimap.gd`.
   - **Pronto quando:** a missão dos albatrozes funciona igual (`/missao iniciar`,
-    `/missao onda 3`) e o teste rápido do `CLAUDE.md` passa.
+    `/missao onda 3`, o "!" no minimapa e o aviso depois da abertura); uma missão nova
+    precisa só de um arquivo em `world/missions/` e uma linha na lista; e o teste rápido
+    do `CLAUDE.md` passa.
 
 - [ ] **T2. Progresso salvo.**
   - **Objetivo:** fechar o jogo e continuar de onde parou.

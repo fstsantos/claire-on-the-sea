@@ -42,6 +42,19 @@ roda 300 frames e sai. Não pode aparecer `SCRIPT ERROR` nem `ERROR:` (o aviso d
 Se não sair nada, passou. O teste headless não mostra imagem nem som: mudanças visuais
 ou de áudio precisam ser vistas pelo usuário no jogo. Diga isso ao terminar.
 
+**Pasta nova (worktree de agente):** o `.godot/` (o cache de importação) fica fora do
+git, então numa pasta recém-criada o teste rápido falha (`Cannot open file
+'res://.godot/imported/...'`). Importe o projeto uma vez antes:
+
+```sh
+~/.local/share/godot/bin/Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import
+```
+
+A importação leva segundos e mostra uns `ERROR:` da fonte Clarigrafia (normal: ela
+ainda não estava importada); depois disso o teste rápido fica limpo. Nessa pasta
+também não existem o `export_presets.cfg` nem o hook do .exe (ficam fora do git): o
+.exe só sai da pasta principal, onde o usuário testa cada branch antes de juntar.
+
 **Gerar o .exe:** veja "Gerando o .exe" no README. O hook local
 `.claude/hooks/auto_export.sh` (fora do git) gera o .exe e copia para os Downloads do
 Windows no fim de cada resposta.
