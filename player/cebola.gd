@@ -19,9 +19,9 @@ const GRAVITY := 28.0
 const HOP := 5.2
 ## Profundidade (patas abaixo da superfície) em que ele passa a nadar, em que
 ## boia e em que volta a ficar em pé.
-const SWIM_ENTER := 0.36
-const SWIM_FLOAT := 0.42
-const SWIM_EXIT := 0.30
+const SWIM_ENTER := 0.43
+const SWIM_FLOAT := 0.50
+const SWIM_EXIT := 0.36
 ## Longe assim da Claire ele reaparece perto dela.
 const TELEPORT_DIST := 35.0
 ## Rastro da Claire: um ponto a cada meio metro, os últimos 45 m.

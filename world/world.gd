@@ -13,7 +13,7 @@ extends Node3D
 ##   wildlife.gd, sharks.gd, birds.gd    peixes, tubarões e pássaros
 ##   shell_hunt.gd     as conchas
 ##   mission_albatross.gd                a missão do farol
-##   player/           a Claire e o Cebola
+##   player/           a Claire, o Cebola e a Charlotte (a vira-lata do farol)
 ##   ui/               HUD, minimapa, console, menu de pausa e abertura
 ##
 ## A ordem da montagem importa: construções, cenário, cardumes e conchas gastam,
@@ -40,6 +40,7 @@ const Opening := preload("res://ui/opening.gd")
 const Minimap := preload("res://ui/minimap.gd")
 const PlayerScene := preload("res://player/player.tscn")
 const CebolaScript := preload("res://player/cebola.gd")
+const CharlotteScript := preload("res://player/charlotte.gd")
 
 ## Inclinação da câmera no começo do jogo, em graus (positivo olha para cima).
 const OPENING_PITCH := 8.0
@@ -60,6 +61,8 @@ var minimap: Control
 var player: CharacterBody3D
 ## O cachorro da Claire, que anda junto com ela.
 var cebola: CharacterBody3D
+## A vira-lata que mora na frente do farol.
+var charlotte: CharacterBody3D
 var console: CanvasLayer
 var pause_menu: CanvasLayer
 ## Missão "Albatrozes no Farol" (mission_albatross.gd).
@@ -189,7 +192,7 @@ func _build_animals() -> void:
 	birds.setup(sea, day_cycle, terrain, plan.perches, plan.flowers, plan.bird_obstacles)
 
 
-## A Claire e o Cebola, e quem precisa saber onde ela está.
+## A Claire, os cachorros e quem precisa saber onde ela está.
 func _build_player() -> void:
 	player = PlayerScene.instantiate()
 	player.sea = sea
@@ -209,6 +212,17 @@ func _build_player() -> void:
 	cebola.player = player
 	add_child(cebola)
 	cebola.come()
+
+	# a Charlotte, a vira-lata que mora na frente do farol
+	charlotte = CharlotteScript.new()
+	charlotte.name = "Charlotte"
+	charlotte.sea = sea
+	charlotte.terrain = terrain
+	charlotte.player = player
+	charlotte.cebola = cebola
+	charlotte.lighthouse = lighthouse
+	add_child(charlotte)
+	charlotte.go_home()
 
 	sea.follow(player)
 	sound.lighthouse = lighthouse

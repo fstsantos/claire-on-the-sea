@@ -15,6 +15,7 @@ Quase tudo no jogo é feito por código: a ilha, o mar, o céu com nuvens, as pa
 - **Logo do Pereira Games**: o jogo começa com a tela preta e uma vinheta grave (um ronco que nasce do silêncio e cresce até um "tum" fundo com um gongo e um acorde de ré, tudo gerado por código). Depois desse pico o logo de mármore acende no meio da tela, um brilho atravessa as letras e ele apaga de novo para o preto. Enquanto o logo está na tela, a ilha é montada por trás. Com a ilha pronta, qualquer tecla pula o logo.
 - **Abertura**: depois do logo, a tela clareia do preto às 6h da manhã, com a Claire na praia olhando o farol e o sol nascendo no mar. No meio da tela aparece a frase "Uma nova aventura começa aqui..." e toca uma musiquinha misteriosa (acordes em ré menor e uma caixinha de música, tudo gerado por código). Dá para jogar desde o primeiro segundo.
 - **O Cebola**, o cachorro preto de peito branco da Claire, começa a aventura com ela e vai junto para todo lado, um pouco à frente e à direita dela. Ele anda, trota quando ela anda e galopa quando ela corre, pula junto quando ela pula pertinho dele, nada quando ela entra no mar (ele fica na superfície) e sobe com ela no farol. Abana o rabo, olha para ela e, se ela fica parada um tempo, senta. Onde não cabe ao lado dela (parede, beira do píer, escada), ele vai atrás seguindo o caminho que ela fez; se ficar preso ou se perder, aparece de novo do lado dela.
+- **A Charlotte**, uma vira-lata caramelo de coleira cinza, um pouquinho mais alta que o Cebola e bem mais magra, de pernas compridas, mora na frente do farol. Sozinha, ela passeia por ali: anda, fareja o chão, senta e fica olhando o movimento. Quando a Claire chega perto, ela vem correndo fazer **festinha**: pulinhos, fica em pé nas patas de trás pedindo carinho, dá uma voltinha, faz reverência (peito no chão e bumbum para cima, chamando para brincar) e solta latidinhos finos de alegria. Depois ela segue a Claire do lado esquerdo, e de vez em quando, com a Claire parada pertinho, faz festa de novo. Mas ela não sai de perto do farol: se a Claire vai para longe, ela para na beira, senta e fica olhando, e depois de um tempo volta a passear. Ela também não entra no mar (espera na beira da água) nem no farol (espera sentada do lado da porta e, se a Claire demorar lá dentro, faz festa quando ela sai).
 - **Menu de pausa** no Esc (Continuar, Opções, Sobre, Sair). Os botões são tábuas de madeira velha, cada uma diferente (veios, nó, rachadura, pregos enferrujados com escorrido de ferrugem, manchas de sal, riscos e ponta lascada). Um "X" vermelho de mapa do tesouro, com a trilha tracejada, fica à esquerda da opção escolhida, e essa tábua acende com a borda dourada. Nas Opções dá para mudar volume, sensibilidade do mouse, inverter o mouse, tela cheia e a letra (caligrafia ou fácil de ler), e elas ficam salvas.
 - **Letra de caligrafia antiga** em todos os textos (menos no console): a **Clarigrafia**, uma fonte feita só para o jogo a partir de uma amostra de alfabeto escrito a pena, em tinta preta. Por cima do jogo ela tem um contornozinho creme para não sumir no escuro.
 - **Letra fácil de ler**, para quem está aprendendo a ler: em **Opções → Letra** (ou com `/fonte leitura` no console) todos os textos passam para a **Clarileitura**, de letras simples que não se confundem; clicando de novo (ou com `/fonte clarigrafia`) volta a caligrafia, que é a letra padrão. A escolha fica salva para as próximas vezes.
@@ -95,11 +96,12 @@ Aperte **'** para abrir o console e digite os comandos com ou sem a barra (`/aju
 | Comando | O que faz |
 |---|---|
 | `/ajuda` | lista os comandos |
-| `/status [mundo\|claire\|cebola\|missao\|conchas\|tubaroes\|passaros\|peixes\|cenario]` | mostra detalhes do mundo (`/status garca` mostra só uma espécie de pássaro) |
-| `/tp inicio \| pier \| ilhota \| centro \| casa \| farol \| cabine \| paiol \| varanda \| cebola` | leva a Claire para um lugar (ou para perto do Cebola) |
+| `/status [mundo\|claire\|cebola\|charlotte\|missao\|conchas\|tubaroes\|passaros\|peixes\|cenario]` | mostra detalhes do mundo (`/status garca` mostra só uma espécie de pássaro) |
+| `/tp inicio \| pier \| ilhota \| centro \| casa \| farol \| cabine \| paiol \| varanda \| cebola \| charlotte` | leva a Claire para um lugar (ou para perto do Cebola ou da Charlotte) |
 | `/missao [iniciar \| pular \| onda <1-3> \| fim-onda \| facil \| dificil \| cancelar]` | missão dos albatrozes: começa (com a cena), pula a cena, vai direto para uma onda, espanta todos da onda atual, troca o modo (no meio do jogo a onda recomeça) ou cancela (ela volta a ficar marcada no farol e recomeça quando a Claire sair do topo e subir de novo); sem nada, mostra como está |
 | `/canto-da-sereia [liga \| desliga]` | marca no minimapa onde está a sereia (uma nota coral; quando ela está longe, a nota fica na borda apontando para ela) |
 | `/cebola [vem \| senta]` | chama o Cebola para perto da Claire, ou manda ele sentar e esperar (ele volta a seguir quando ela se afasta) |
+| `/charlotte [vem \| festa \| senta \| casa]` | a Charlotte: sem nada, mostra o que ela está fazendo; `vem` chama para perto da Claire, `festa` faz festinha agora, `senta` manda sentar e esperar, `casa` leva de volta para a frente do farol (menos `casa`, só funciona com a Claire perto do farol) |
 | `/tp <x> <z>` ou `/tp concha [n]` ou `/tp tubarao [espécie]` ou `/tp passaro [espécie]` | leva a Claire para uma posição, concha, tubarão ou pássaro |
 | `/criar tubarao <espécie> [n] \| passaro <espécie> [n] \| concha [n] \| cardume [n]` | cria coisas perto da Claire (`/criar arara`, `/criar gaivota 3` também valem) |
 | `/remover tubaroes \| passaros [espécie] \| conchas \| peixes \| tudo` | tira coisas do mundo |
@@ -192,13 +194,17 @@ world/      a ilha, o mar, o céu, os bichos, as casas e os sons
   *.gdshader        água, céu, capim, folhas, flores, pássaros, tubarões, cauda da sereia,
                     teias de aranha, pó e areia do farol
   textures/         imagens prontas (a bandeira pirata e o relevo dela)
-player/     a Claire e o Cebola
+player/     a Claire, o Cebola e a Charlotte
   player.gd         a Claire: andar, correr, pular, nadar e mergulhar
   claire_model.gd   o modelo dela, com esqueleto e animações feitos por código
   cebola.gd         o Cebola: onde ele fica, como segue a Claire, nado e pulinhos
-  cebola_model.gd   o modelo dele (claire/cebola.glb), com esqueleto, pesos e
-                    animações (passo, trote, galope, sentar, pular, nadar) por código
-  claire/           os modelos 3D (Claire, Cebola, carranca) e as fotos de referência
+  charlotte.gd      a Charlotte: passeio perto do farol, festa, seguir sem sair de lá
+  dog_model.gd      o cachorro feito de uma malha só: esqueleto, pesos e animações
+                    (passo, trote, galope, sentar, pular, nadar, farejar, reverência
+                    e em pé) por código, iguais para os dois cachorros
+  cebola_model.gd   onde fica cada parte do corpo do Cebola na malha dele (claire/cebola.glb)
+  charlotte_model.gd  o mesmo para a Charlotte (claire/charlotte.glb)
+  claire/           os modelos 3D (Claire, Cebola, Charlotte, carranca) e as fotos de referência
 ui/         a tela (contador de conchas, mensagens), o minimapa (minimap.gd),
             a tela da missão (mission_hud.gd: faixas de cinema, mira, quadro da onda e anéis/setas do mergulho),
             o logo do Pereira Games (splash.gd + splash.tscn, a primeira cena;

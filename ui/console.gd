@@ -225,11 +225,12 @@ func _reg(names: Array, fn: Callable, usage: String, about: String) -> void:
 
 func _register() -> void:
 	_reg(["ajuda", "help", "?"], _cmd_help, "/ajuda", "lista os comandos")
-	_reg(["status"], _cmd_status, "/status [mundo|claire|cebola|missao|conchas|tubaroes|passaros|peixes|cenario]", "detalhe de todas as entidades do mundo")
-	_reg(["tp"], _cmd_tp, "/tp <x> <z> | <x> <y> <z> | cebola | concha [n] | tubarao [espécie] | passaro [espécie] | inicio | pier | ilhota | centro | casa | farol | cabine | paiol | varanda", "teleporta a Claire")
+	_reg(["status"], _cmd_status, "/status [mundo|claire|cebola|charlotte|missao|conchas|tubaroes|passaros|peixes|cenario]", "detalhe de todas as entidades do mundo")
+	_reg(["tp"], _cmd_tp, "/tp <x> <z> | <x> <y> <z> | cebola | charlotte | concha [n] | tubarao [espécie] | passaro [espécie] | inicio | pier | ilhota | centro | casa | farol | cabine | paiol | varanda", "teleporta a Claire")
 	_reg(["canto-da-sereia", "canto"], _cmd_mermaid_song, "/canto-da-sereia [liga | desliga]", "marca no minimapa onde está a sereia (sem nada, liga ou desliga)")
 	_reg(["missao"], _cmd_mission, "/missao [iniciar | pular | onda <1-3> | fim-onda | facil | dificil | cancelar]", "missão dos albatrozes no farol (sem nada, mostra como está)")
 	_reg(["cebola"], _cmd_cebola, "/cebola [vem | senta]", "chama o Cebola para perto da Claire ou manda ele sentar e esperar")
+	_reg(["charlotte"], _cmd_charlotte, "/charlotte [vem | festa | senta | casa]", "a vira-lata do farol: chama, faz festa, senta ou volta para casa (sem nada, mostra como ela está)")
 	_reg(["criar", "spawn"], _cmd_spawn, "/criar tubarao <espécie> [n] | passaro <espécie> [n] | concha [n] | cardume [n]", "cria entidades perto da Claire")
 	_reg(["remover", "remove"], _cmd_remove, "/remover tubaroes [espécie] | passaros [espécie] | conchas | peixes | tudo", "tira entidades do mundo")
 	_reg(["coletar"], _cmd_collect, "/coletar [n | todas]", "coleta a concha mais próxima, a de número n ou todas")
@@ -317,6 +318,9 @@ func _cmd_status(a: Array[String]) -> void:
 	if all or what.begins_with("cebola") or what.begins_with("cachorro"):
 		_status_cebola()
 		shown = true
+	if all or what.begins_with("charlotte") or what.begins_with("cachorro"):
+		_status_charlotte()
+		shown = true
 	if all or what.begins_with("miss"):
 		_status_mission()
 		shown = true
@@ -391,6 +395,18 @@ func _status_cebola() -> void:
 	elif c.on_trail:
 		state += " (seguindo o rastro da Claire)"
 	_print("Posição %s · %s · %.1f m/s · %.1f m da Claire · %s" % [_v(pos), state, speed, _dist(pos), _where(pos)])
+
+
+func _status_charlotte() -> void:
+	_title("CHARLOTTE")
+	var c: CharacterBody3D = world.charlotte
+	if c == null:
+		_print("A Charlotte não está no mundo.")
+		return
+	var pos := c.global_position
+	var speed := Vector2(c.velocity.x, c.velocity.z).length()
+	_print("Posição %s · %s · %.1f m/s · %.1f m da Claire · %.0f m do farol (ela fica até %.0f m)" % [
+		_v(pos), c.state, speed, _dist(pos), c.home_distance(), c.HOME_RADIUS])
 
 
 func _where(p: Vector3) -> String:
@@ -510,6 +526,14 @@ func _cmd_tp(a: Array[String]) -> void:
 		var back: Vector3 = dog.model.global_basis.z
 		dest = dog.global_position + Vector3(back.x, 0.0, back.z).normalized() * 1.6
 		label = "o Cebola"
+	elif key.begins_with("charlotte"):
+		if world.charlotte == null:
+			_err("A Charlotte não está no mundo.")
+			return
+		var dog: Node3D = world.charlotte
+		var back: Vector3 = dog.model.global_basis.z
+		dest = dog.global_position + Vector3(back.x, 0.0, back.z).normalized() * 1.6
+		label = "a Charlotte"
 	elif key.begins_with("concha"):
 		var left: Array = world.shell_hunt.all()
 		if left.is_empty():
@@ -584,6 +608,39 @@ func _cmd_cebola(a: Array[String]) -> void:
 		_ok("Cebola sentou e espera a Claire (ele volta a seguir quando ela se afastar 6 m)")
 	else:
 		_usage("cebola")
+
+
+func _cmd_charlotte(a: Array[String]) -> void:
+	var c: CharacterBody3D = world.charlotte
+	if c == null:
+		_err("A Charlotte não está no mundo.")
+		return
+	if a.is_empty():
+		_status_charlotte()
+		return
+	var what := norm(a[0])
+	var known := ["casa", "vem", "aqui", "festa", "senta", "fica"]
+	if not known.any(func(k: String) -> bool: return what.begins_with(k)):
+		_usage("charlotte")
+		return
+	if what.begins_with("casa"):
+		c.go_home()
+		_ok("Charlotte voltou para a frente do farol: %s" % _v(c.global_position))
+		return
+	var to_lighthouse: Vector3 = world.lighthouse.global_position - world.player.global_position
+	if Vector2(to_lighthouse.x, to_lighthouse.z).length() > c.HOME_RADIUS:
+		_err("A Charlotte não sai de perto do farol (%.0f m). Vá até lá (/tp farol) ou use /tp charlotte." % c.HOME_RADIUS)
+	elif what.begins_with("vem") or what.begins_with("aqui"):
+		c.come_to_claire()
+		_ok("Charlotte veio para perto da Claire: %s" % _v(c.global_position))
+	elif what.begins_with("festa"):
+		c.party()
+		_ok("Charlotte está fazendo festa!")
+	else:
+		if _dist(c.global_position) > 5.0:
+			c.come_to_claire()
+		c.stay = true
+		_ok("Charlotte sentou e espera a Claire (ela volta a seguir quando a Claire se afastar 6 m)")
 
 
 func _cmd_mermaid_song(a: Array[String]) -> void:

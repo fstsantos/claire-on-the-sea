@@ -909,6 +909,24 @@ static func dog_bark() -> AudioStreamWAV:
 	return _bird_wav(out, 0.8)
 
 
+## Charlotte fazendo festa: latidinhos agudos e curtos ("ai! ai-ai!") de
+## cachorro feliz, bem mais finos que o "au-au" do Cebola. Cada variante tem
+## outro ritmo e algumas terminam num choramingo de alegria subindo.
+static func dog_yip(variant := 0) -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 610 + variant * 13
+	var out := _buffer(1.0)
+	var t := 0.0
+	for k in 2 + variant % 2:
+		var up := rng.randf_range(0.94, 1.1)
+		_bird_note(out, rng, t, 0.085, 820.0 * up, 600.0 * up, 1700.0, 1000.0, 0.35, 0.12, 1.0 - k * 0.12, 0.004)
+		_bird_note(out, rng, t + 0.006, 0.065, 410.0 * up, 320.0 * up, 850.0, 450.0, 0.4, 0.1, 0.35, 0.004)
+		t += rng.randf_range(0.13, 0.19)
+	if variant % 2 == 0:
+		_bird_note(out, rng, t + 0.04, 0.32, 640.0, 940.0, 1300.0, 600.0, 0.1, 0.05, 0.35, 0.05)
+	return _bird_wav(out, 0.75)
+
+
 ## Filtro de estado variável (a forma "TPT", estável em qualquer frequência, que
 ## pode mudar de afinação a cada amostra). step() devolve o passa-banda com ganho
 ## 1 no centro; low e high ficam guardados depois de cada passo.
